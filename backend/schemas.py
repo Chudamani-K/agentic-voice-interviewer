@@ -132,6 +132,13 @@ class InterviewReport(BaseModel):
     previous_comparison: str | None = None  # filled in Phase 5 (long-term memory)
 
 
+class TranscriptionResult(BaseModel):
+    text: str
+    language: str
+    audio_seconds: float  # length of the recording
+    processing_seconds: float  # how long transcription took on this machine
+
+
 # ---------------------------------------------------------------------------
 # API models
 # ---------------------------------------------------------------------------

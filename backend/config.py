@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     max_follow_ups_per_question: int = 1
     max_extra_follow_ups_per_interview: int = 3  # follow-ups allowed on top of the planned questions
 
+    # Voice
+    tts_voice: str = "en-US-AndrewNeural"  # any Edge TTS voice name (edge-tts --list-voices)
+    whisper_model: str = "base"  # "base" (faster) or "small" (more accurate)
+    whisper_compute_type: str = "int8"  # int8 = fast CPU inference
+    whisper_beam_size: int = 1  # 1 = greedy decoding, fastest on CPU
+
     backend_url: str = "http://localhost:8000"
     log_level: str = "INFO"
 

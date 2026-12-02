@@ -5,7 +5,7 @@ Last updated: 2 December 2026
 | Phase | Status |
 |---|---|
 | 1. Foundation + text-only interview loop | **Complete** (tested, see below) |
-| 1b. Voice/avatar proof of concept | Next. File list to be confirmed first |
+| 1b. Voice/avatar proof of concept | **Complete** (microphone still to be tried by the user) |
 | 2. RAG | Not started |
 | 3. Answer Evaluator (dataset + metrics) | Not started |
 | 4. Interview Manager (hybrid LLM path) | Not started |
@@ -85,6 +85,42 @@ measurements are planned for Phase 9.
 - Free-tier limits are not unlimited. Gemini free-tier quotas are per Google project; check AI Studio.
 - Duplicate questions are avoided only through the prompt in Phase 1; embedding-based detection is Phase 5.
 
+---
+
+## Phase 1b: voice/avatar proof of concept
+
+Built (kept small, reused in Phases 7-8):
+- `backend/services/text_to_speech.py`: Edge TTS → MP3 bytes; returns `None` on any failure (text-only fallback).
+- `backend/services/speech_to_text.py`: Faster-Whisper on CPU (int8, greedy decoding, VAD filter), model loaded
+  once per size, clear errors for empty / undecodable / silent recordings.
+- `frontend/components/avatar.py`: SVG interviewer with idle (blink, breathing) and speaking (mouth, nod) states.
+  Audio and animation live in one HTML/JS component; the `<audio>` element's play/pause/ended/error events switch
+  the animation. Play button if autoplay is blocked, Replay button, no replay on Streamlit reruns.
+- `spikes/voice_poc.py`: temporary test page (`streamlit run spikes/voice_poc.py`). To be deleted in Phase 7.
+- `tests/test_voice.py`: 6 tests + 1 live TTS→STT round trip.
+
+Findings:
+- **Incompatibility found and fixed:** PyAV 19 (installed by default) breaks faster-whisper 1.2.1
+  (`open() got an unexpected keyword argument 'metadata_errors'`). Pinned `av==18.1.1`, verified working.
+- **Whisper speed on this CPU (i7-8650U), 3 synthetic answers of 18-22 s (Edge TTS voices: US, Indian, British English):**
+
+  | Model | Transcription time | Real-time factor | Word error rate | First load |
+  |---|---|---|---|---|
+  | base | 1.1-1.3 s | ≈0.06 | 6%, 4%, 22% | ~1 s (after download) |
+  | small | 4.3-4.5 s | ≈0.22 | 6%, 0%, 17% | ~84 s incl. first download, then a few s |
+
+  The 22%/17% clip is mostly "FastAPI"→"Fast API" and "Depends"→"Depend". Synthetic speech is cleaner than a real
+  microphone, so real accuracy will be lower and times similar. **Decision: keep `base` as default**
+  (fast enough for a live turn); `small` stays available via `WHISPER_MODEL`. Technical-term errors are why the
+  evaluator prompt ignores transcription mistakes; a Whisper `initial_prompt` with topic terms can be tried in Phase 7.
+- **Edge TTS:** 1.4-3.5 s per question-length sentence, all calls succeeded.
+- **Avatar sync (checked in the app's Chromium browser pane):** after a click, audio autoplayed; avatar was
+  "speaking" while audio played, returned to idle exactly at `ended` and on `pause`; a Streamlit rerun did not
+  replay the audio. In the real interview the question audio always follows a click (Start/Submit), which is what
+  browsers require for autoplay; the Play button covers stricter browsers.
+- **Microphone:** `st.audio_input` renders; recording itself needs a real microphone and browser permission, so
+  the user should try it on the POC page. Whisper decodes its WAV output (tested with generated WAV).
+
 ## Next
 
-Phase 1b (voice/avatar proof of concept): list files and confirm before starting.
+Phase 2 (RAG): list files and confirm before starting.
