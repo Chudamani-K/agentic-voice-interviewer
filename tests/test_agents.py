@@ -5,7 +5,12 @@ import time
 from backend.agents import evaluator_agent, manager_agent, planner_agent, question_agent, report_agent
 from backend.config import get_settings
 from backend.schemas import PlannedTopic
-from backend.tools.evaluation_tools import missing_key_points, overall_answer_score, overall_interview_score
+from backend.tools.evaluation_tools import (
+    key_point_coverage,
+    missing_key_points,
+    overall_answer_score,
+    overall_interview_score,
+)
 
 
 def _topic(name, importance, concepts=("a", "b", "c")):
@@ -108,7 +113,9 @@ def test_evaluator_maps_missing_numbers_and_computes_score(fake_llm):
                 "topic": "Python", "text": "What is a generator?"}
     result = evaluator_agent.evaluate_answer(question, "It uses yield to produce values one at a time.")
     assert result["missing_concepts"] == ["lazy"]
-    assert result["overall_score"] == 8.0
+    # all dimensions 8, but only 2 of 3 key points covered: 8 * (0.5 + 0.5 * 2/3)
+    assert result["overall_score"] == 6.7
+    assert result["key_point_coverage"] == 0.67
 
 
 def test_answer_cannot_close_the_answer_tag():
@@ -116,7 +123,11 @@ def test_answer_cannot_close_the_answer_tag():
 
 
 def test_score_helpers():
-    assert overall_answer_score({"correctness": 10, "technical_depth": 0, "relevance": 0, "communication_clarity": 0}) == 4.0
+    assert overall_answer_score({"correctness": 10, "technical_depth": 0, "relevance": 0, "communication_clarity": 0}) == 3.5
+    perfect = {"correctness": 10, "technical_depth": 10, "relevance": 10, "communication_clarity": 10}
+    assert overall_answer_score(perfect, coverage=1.0) == 10.0
+    assert overall_answer_score(perfect, coverage=0.0) == 5.0  # coverage floor
+    assert key_point_coverage(5, [2, 4, 99]) == 0.6  # invalid numbers ignored
     assert missing_key_points(["a", "b"], [0, 1, 1, 3]) == ["a"]
     per_topic = [{"importance": "critical", "average_score": 8.0}, {"importance": "low", "average_score": 3.0}]
     assert overall_interview_score(per_topic) == 7.0

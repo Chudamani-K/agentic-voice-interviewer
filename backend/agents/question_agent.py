@@ -78,6 +78,8 @@ def generate_question(state: dict) -> dict:
         "expected_key_points": generated.expected_key_points,
         "is_follow_up": is_follow_up,
         "sources": knowledge_tools.source_references(docs),
+        # The Evaluator checks the answer against the same documentation.
+        "reference_context": knowledge_tools.format_documentation_context(docs) if docs else None,
     }
 
 
