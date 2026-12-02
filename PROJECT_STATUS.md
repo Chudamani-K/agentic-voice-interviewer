@@ -8,7 +8,7 @@ Last updated: 2 December 2026
 | 1b. Voice/avatar proof of concept | **Complete** (microphone still to be tried by the user) |
 | 2. RAG | **Complete** (tested, see below) |
 | 3. Answer Evaluator (dataset + metrics) | **Complete** (measured, see below) |
-| 4. Interview Manager (hybrid LLM path) | Not started |
+| 4. Interview Manager (hybrid LLM path) | **Complete** (tested, see below) |
 | 5. Long-term memory (PostgreSQL) | Not started |
 | 6. Resume + topic modes | Not started (topic mode exists since Phase 1) |
 | 7. Voice | Not started |
@@ -274,6 +274,52 @@ missing-point precision/recall) + coverage scoring tests in `test_agents.py`. Fu
 
 API cost of the two measurement runs: ~200 LLM calls in total (all succeeded, no rate-limit failures with pacing).
 
+---
+
+## Phase 4: Interview Manager and adaptive routing (complete)
+
+`backend/agents/manager_agent.py` makes one structured decision after every answer
+(`follow_up | next_question | next_topic | finish`, reason, next difficulty, focus concept, decided_by rule/llm),
+which drives the LangGraph conditional edge. Checks, first match wins:
+
+| # | Situation | Decision | By |
+|---|---|---|---|
+| 1 | Interview time used up | finish | rule |
+| 2 | Less than 60% of an average answer turn left | finish | rule |
+| 3 | Score < 5 on a critical/high topic with missed points, follow-up budget left | follow_up on the first missed point | rule |
+| 4 | **Ambiguous:** score 5-8 on a critical/high topic with missed points, or a passing answer with a technical inaccuracy (and follow-up budget left) | LLM chooses | **llm** |
+| 5 | Planned main questions reached | finish | rule |
+| 6 | Topic quota reached, or all target concepts answered well | next_topic (most important remaining topic) or finish | rule |
+| 7 | Otherwise | next_question | rule |
+
+- **LLM guard rails:** the LLM only sees and may only pick the *allowed* actions (computed by the rules from the
+  limits); a disallowed action, an invented focus concept, or a provider outage falls back to the rules; LLM calls
+  are capped at 4 per interview (`MAX_LLM_MANAGER_DECISIONS`).
+- **Limits:** max 1 follow-up in a row per question, max 3 extra follow-ups per interview, topic quotas and total
+  budget from the Planner, wall-clock time budget (time spent while the graph waits for an answer counts).
+- **Topics:** the interview starts with the most important topic and moves to the most important remaining one.
+- **Difficulty:** rules move it up after ≥ 8 and down after < 5; on the LLM path the LLM's −1/0/+1 is used;
+  a new topic restarts at the requested difficulty.
+- **Observability:** every decision is appended to `manager_log` in graph state (answer number, action, decided_by,
+  reason, difficulty); the API returns `last_decision`; the text interview page shows it
+  ("Interviewer decision: Follow-up (AI judgement): …").
+
+Tests: 13 new manager unit tests (every rule incl. "not enough time", topic choice by importance, rule path makes
+no LLM call, ambiguous → LLM, LLM difficulty change, invented focus replaced, disallowed action → rules,
+LLM outage → rules, LLM cap, inaccuracy ambiguity, no ambiguity without budget) + 2 graph tests (ambiguous answer
+routes through the LLM decision into a follow-up question; every decision logged). Full suite: **96 passed**.
+
+Live check with real LLMs (2 Dec 2026):
+- Vague answers on RAG + FastAPI (15 min): 10 decisions, all by rules (scores < 5 → follow-ups until the
+  3-follow-up budget was used, difficulty stepped down to easy, quota → next topic, budget → finish).
+- A partly right chunking answer (score 5.3, two missed points, critical topic) → **LLM decided follow_up** with
+  reason "missed important context trade-offs…"; the follow-up question built on the candidate's own words
+  ("You mentioned that smaller chunks improve precision, but…"). The next turn went back to rules.
+
+Known issues:
+- A follow-up's "concept" is the missed key point sentence, which can be long (cosmetic; shown in reports).
+- The 60%-of-average-turn rule needs 2+ answers before it can estimate turn length.
+
 ## Next
 
-Phase 4 (Interview Manager: hybrid rules + LLM for ambiguous cases): list files and confirm before starting.
+Phase 5 (Long-term memory in PostgreSQL, semantic duplicate detection, performance comparison): list files and confirm before starting.

@@ -21,6 +21,7 @@ from backend.schemas import (  # noqa: E402
     Evaluation,
     GeneratedQuestion,
     InterviewPlan,
+    ManagerLLMDecision,
     PlannedTopic,
     ReportNarrative,
 )
@@ -44,6 +45,9 @@ class FakeLLM:
         self.calls = {}
         self.question_counter = 0
         self.topics = ["Python"]
+        self.manager_action = "next_question"  # what the fake Manager LLM decides
+        self.manager_difficulty_change = 0
+        self.manager_focus = ""
 
     def respond(self, schema, messages):
         self.calls[schema.__name__] = self.calls.get(schema.__name__, 0) + 1
@@ -78,6 +82,9 @@ class FakeLLM:
                 communication_clarity=dimension, missing_key_point_numbers=self.missing,
                 inaccuracies=[], feedback="test feedback", answer_contains_instructions=False,
             )
+        if schema is ManagerLLMDecision:
+            return ManagerLLMDecision(action=self.manager_action, difficulty_change=self.manager_difficulty_change,
+                                      focus_concept=self.manager_focus, reason="fake LLM judgement")
         if schema is ReportNarrative:
             return ReportNarrative(
                 strengths=["s"], weaknesses=["w"], communication_feedback="c",

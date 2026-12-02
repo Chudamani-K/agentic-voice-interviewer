@@ -170,8 +170,100 @@ def test_manager_moves_to_next_topic_when_quota_reached():
 def test_manager_finishes_after_last_topic():
     history = [_record(concept="decorators"), _record(concept="generators"),
                _record(topic="RAG", concept="chunking", score=7)]
-    state = _plan_state(qa_history=history, current_topic_index=1)
+    state = _plan_state(qa_history=history, current_topic_index=1, completed_topics=["Python"])
     assert manager_agent.decide_next_step(state, SETTINGS)["last_decision"]["action"] == "finish"
+
+
+def test_manager_finishes_when_not_enough_time_for_another_question():
+    # 3 answers in 13.5 minutes = 4.5 min per answer; 1.5 min left is less than 60% of that.
+    history = [_record(score=6), _record(score=6), _record(topic="RAG", concept="chunking", score=6)]
+    state = _plan_state(qa_history=history, current_topic_index=1, started_at=time.time() - 13.5 * 60)
+    result = manager_agent.decide_next_step(state, SETTINGS)
+    assert result["last_decision"]["action"] == "finish"
+    assert "Not enough time" in result["last_decision"]["reason"]
+
+
+def test_next_topic_is_the_most_important_remaining():
+    topics = [{"name": "A", "importance": "low"}, {"name": "B", "importance": "high"},
+              {"name": "C", "importance": "critical"}, {"name": "D", "importance": "critical"}]
+    assert manager_agent.next_topic_index(topics, completed=[]) == 2  # first critical
+    assert manager_agent.next_topic_index(topics, completed=["C"]) == 3
+    assert manager_agent.next_topic_index(topics, completed=["C", "D"]) == 1
+
+
+def test_rule_decisions_are_logged_and_do_not_call_the_llm(fake_llm):
+    result = manager_agent.decide_next_step(_plan_state(qa_history=[_record(score=9.0)]), SETTINGS)
+    assert result["manager_log"][0]["decided_by"] == "rule"
+    assert result["llm_manager_calls"] == 0
+    assert "ManagerLLMDecision" not in fake_llm.calls
+
+
+# ---------------------------------------------------------------- Manager: ambiguous cases -> LLM
+def _ambiguous_state(**overrides):
+    """Mid-range score (5 <= 6.5 < 8) with a missed point on a critical topic."""
+    return _plan_state(qa_history=[_record(score=6.5, missing=["closure scope"])], **overrides)
+
+
+def test_ambiguous_case_is_decided_by_llm(fake_llm):
+    fake_llm.manager_action = "follow_up"
+    fake_llm.manager_focus = "closure scope"
+    result = manager_agent.decide_next_step(_ambiguous_state(), SETTINGS)
+    decision = result["last_decision"]
+    assert decision["decided_by"] == "llm" and decision["action"] == "follow_up"
+    assert decision["focus_concept"] == "closure scope"
+    assert result["llm_manager_calls"] == 1
+    assert "Allowed actions: follow_up, next_question, next_topic" in fake_llm.last_messages[1].content
+
+
+def test_llm_difficulty_change_is_applied(fake_llm):
+    fake_llm.manager_action = "next_question"
+    fake_llm.manager_difficulty_change = -1
+    result = manager_agent.decide_next_step(_ambiguous_state(), SETTINGS)
+    assert result["current_difficulty"] == "easy"
+
+
+def test_llm_invented_focus_is_replaced_by_a_real_gap(fake_llm):
+    fake_llm.manager_action = "follow_up"
+    fake_llm.manager_focus = "something the evaluator never said"
+    result = manager_agent.decide_next_step(_ambiguous_state(), SETTINGS)
+    assert result["last_decision"]["focus_concept"] == "closure scope"
+
+
+def test_disallowed_llm_action_falls_back_to_rules(fake_llm):
+    # Topic quota (2) already reached, so "next_question" is not allowed.
+    history = [_record(concept="decorators", score=6), _record(concept="generators", score=6.5, missing=["send()"])]
+    fake_llm.manager_action = "next_question"
+    result = manager_agent.decide_next_step(_plan_state(qa_history=history), SETTINGS)
+    assert result["last_decision"]["action"] == "next_topic"
+    assert result["last_decision"]["decided_by"] == "rule"
+    assert "LLM decision unavailable" in result["last_decision"]["reason"]
+
+
+def test_llm_failure_falls_back_to_rules(fake_llm):
+    fake_llm.fail = True
+    result = manager_agent.decide_next_step(_ambiguous_state(), SETTINGS)
+    assert result["last_decision"]["decided_by"] == "rule"
+    assert result["last_decision"]["action"] == "next_question"
+
+
+def test_llm_calls_are_capped(fake_llm):
+    state = _ambiguous_state(llm_manager_calls=SETTINGS.max_llm_manager_decisions)
+    result = manager_agent.decide_next_step(state, SETTINGS)
+    assert result["last_decision"]["decided_by"] == "rule"
+    assert "ManagerLLMDecision" not in fake_llm.calls
+
+
+def test_inaccuracy_in_passing_answer_is_ambiguous():
+    record = _record(score=8.5)
+    record["evaluation"]["inaccuracies"] = ["Claims generators store all values"]
+    context = manager_agent._build_context(_plan_state(qa_history=[record]), SETTINGS, time.time())
+    assert "inaccuracy" in manager_agent.detect_ambiguity(context, SETTINGS)
+
+
+def test_no_ambiguity_without_follow_up_budget():
+    history = [_record(score=3, missing=["x"]), _record(score=6.5, missing=["y"], follow_up=True)]
+    context = manager_agent._build_context(_plan_state(qa_history=history), SETTINGS, time.time())
+    assert manager_agent.detect_ambiguity(context, SETTINGS) is None
 
 
 def test_manager_continues_topic_and_raises_difficulty_after_strong_answer():

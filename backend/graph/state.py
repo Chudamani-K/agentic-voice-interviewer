@@ -26,6 +26,9 @@ class InterviewState(TypedDict, total=False):
     current_difficulty: str
     current_question: dict[str, Any] | None  # question waiting for an answer
     last_decision: dict[str, Any] | None  # latest ManagerDecision
+    completed_topics: list[str]  # topics the Manager has moved away from
+    llm_manager_calls: int  # how many times the Manager used the LLM (capped)
+    manager_log: Annotated[list[dict[str, Any]], operator.add]  # every decision: action, decided_by, reason
 
     # --- answer received through interrupt/resume ---
     last_answer: dict[str, Any] | None  # {"question_id", "answer", "input_type"}

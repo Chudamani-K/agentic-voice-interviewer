@@ -95,6 +95,31 @@ def test_full_interview_reaches_report(graph, fake_llm):
     assert fake_llm.calls["ReportNarrative"] == 1
 
 
+def test_ambiguous_answer_routes_through_llm_manager_decision(graph, fake_llm):
+    # All dimensions 7 but 1 of 3 key points missed -> overall 5.8: mid-range on a critical topic.
+    fake_llm.score = 7
+    fake_llm.missing = [1]
+    fake_llm.manager_action = "follow_up"
+    status = _start(graph)
+    status = interview_service.submit_answer(graph, status.thread_id, status.question.question_id, GOOD_ANSWER)
+    assert status.last_decision.decided_by == "llm"
+    assert status.last_decision.action == "follow_up"
+    assert status.question.is_follow_up is True
+    assert fake_llm.calls["ManagerLLMDecision"] == 1
+
+
+def test_every_manager_decision_is_logged(graph, fake_llm):
+    fake_llm.topics = ["Python", "RAG"]
+    status = _start(graph, topics=("Python", "RAG"))
+    while status.status == "waiting_for_answer":
+        status = interview_service.submit_answer(graph, status.thread_id, status.question.question_id, GOOD_ANSWER)
+    state = graph.get_state({"configurable": {"thread_id": status.thread_id}}).values
+    assert len(state["manager_log"]) == status.questions_answered
+    assert state["manager_log"][-1]["action"] == "finish"
+    assert {entry["decided_by"] for entry in state["manager_log"]} == {"rule"}  # score 6: never ambiguous
+    assert state["completed_topics"] == ["Python"]
+
+
 def test_llm_outage_leaves_interview_retryable(graph, fake_llm):
     status = _start(graph)
     fake_llm.fail = True

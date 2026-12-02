@@ -92,6 +92,21 @@ class Evaluation(LLMOutput):
 
 
 # ---------------------------------------------------------------------------
+# Interview manager agent (LLM path, used only for ambiguous cases)
+# ---------------------------------------------------------------------------
+class ManagerLLMDecision(LLMOutput):
+    action: ManagerAction
+    difficulty_change: int  # -1 easier, 0 same, +1 harder
+    focus_concept: str  # for follow_up: the gap to probe; otherwise ""
+    reason: str
+
+    @field_validator("difficulty_change")
+    @classmethod
+    def clamp_change(cls, value: int) -> int:
+        return max(-1, min(1, value))
+
+
+# ---------------------------------------------------------------------------
 # Report generator agent (LLM writes the narrative; Python computes all numbers)
 # ---------------------------------------------------------------------------
 class ReportNarrative(LLMOutput):
@@ -200,5 +215,6 @@ class InterviewStatusResponse(BaseModel):
     elapsed_minutes: float
     duration_minutes: int
     last_evaluation: LastEvaluationOut | None = None
+    last_decision: ManagerDecision | None = None  # what the Manager decided after the last answer, and why
     report: InterviewReport | None = None
     error: str | None = None  # set when status is needs_retry

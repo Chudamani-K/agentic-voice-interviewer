@@ -101,8 +101,17 @@ def show_progress(interview: dict):
     st.caption(f"Interview ID: `{interview['thread_id']}` (use it to continue later)")
 
 
+ACTION_LABELS = {"follow_up": "Follow-up", "next_question": "Next question",
+                 "next_topic": "Next topic", "finish": "Interview finished"}
+
+
 def show_last_evaluation(interview: dict):
     evaluation = interview.get("last_evaluation")
+    decision = interview.get("last_decision")
+    if decision:
+        source = "AI judgement" if decision["decided_by"] == "llm" else "rule"
+        st.caption(f"Interviewer decision: **{ACTION_LABELS[decision['action']]}** "
+                   f"({source}): {decision['reason']}")
     if evaluation:
         with st.expander(f"Feedback on your last answer: {evaluation['overall_score']}/10"):
             st.write(evaluation["feedback"])

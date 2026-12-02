@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     increase_difficulty_threshold: float = 8.0  # overall score at or above this raises difficulty
     max_follow_ups_per_question: int = 1
     max_extra_follow_ups_per_interview: int = 3  # follow-ups allowed on top of the planned questions
+    max_llm_manager_decisions: int = 4  # cap on LLM calls by the Manager per interview (cost control)
+    min_time_fraction_for_next_question: float = 0.6  # finish if less than 60% of an average turn remains
 
     # Knowledge base (RAG). Chunk size/overlap are in characters; chosen by the
     # retrieval evaluation (evaluation/evaluate_system.py), not assumed.

@@ -163,6 +163,7 @@ def get_status(graph, thread_id: str, error: str | None = None) -> InterviewStat
         elapsed_minutes=round((time.time() - started_at) / 60, 1) if started_at else 0.0,
         duration_minutes=state["duration_minutes"],
         last_evaluation=last_evaluation,
+        last_decision=state.get("last_decision"),
         report=state.get("report"),
         error=error if status == "needs_retry" else None,
     )

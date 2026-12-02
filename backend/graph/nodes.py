@@ -44,6 +44,8 @@ def prepare_topic_context(state: InterviewState) -> dict:
     return {
         "current_topic_index": 0,
         "current_difficulty": state["start_difficulty"],
+        "completed_topics": [],
+        "llm_manager_calls": 0,
         "current_question": None,
         "last_decision": None,
         "last_answer": None,
@@ -55,7 +57,12 @@ def prepare_topic_context(state: InterviewState) -> dict:
 def planner_node(state: InterviewState) -> dict:
     plan = planner_agent.create_plan(state["selected_topics"], state["start_difficulty"], state["duration_minutes"])
     # The interview clock starts once the plan is ready, i.e. just before the first question.
-    return {"plan": plan, "started_at": time.time()}
+    # Start with the most important topic.
+    return {
+        "plan": plan,
+        "started_at": time.time(),
+        "current_topic_index": manager_agent.next_topic_index(plan["topics"], completed=[]),
+    }
 
 
 @timed
