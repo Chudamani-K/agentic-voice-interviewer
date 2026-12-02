@@ -304,7 +304,7 @@ which drives the LangGraph conditional edge. Checks, first match wins:
   reason, difficulty); the API returns `last_decision`; the text interview page shows it
   ("Interviewer decision: Follow-up (AI judgement): …").
 
-Tests: 13 new manager unit tests (every rule incl. "not enough time", topic choice by importance, rule path makes
+Tests: 11 new manager unit tests (every rule incl. "not enough time", topic choice by importance, rule path makes
 no LLM call, ambiguous → LLM, LLM difficulty change, invented focus replaced, disallowed action → rules,
 LLM outage → rules, LLM cap, inaccuracy ambiguity, no ambiguity without budget) + 2 graph tests (ambiguous answer
 routes through the LLM decision into a follow-up question; every decision logged). Full suite: **96 passed**.
