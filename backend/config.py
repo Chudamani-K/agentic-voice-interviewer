@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     max_follow_ups_per_question: int = 1
     max_extra_follow_ups_per_interview: int = 3  # follow-ups allowed on top of the planned questions
 
+    # Knowledge base (RAG). Chunk size/overlap are in characters; chosen by the
+    # retrieval evaluation (evaluation/evaluate_system.py), not assumed.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    chunk_size: int = 1200
+    chunk_overlap: int = 200
+    retrieval_top_k: int = 3
+    chroma_path: Path = PROJECT_ROOT / "data" / "chroma"
+    knowledge_raw_path: Path = PROJECT_ROOT / "data" / "knowledge_base"
+
     # Voice
     tts_voice: str = "en-US-AndrewNeural"  # any Edge TTS voice name (edge-tts --list-voices)
     whisper_model: str = "base"  # "base" (faster) or "small" (more accurate)

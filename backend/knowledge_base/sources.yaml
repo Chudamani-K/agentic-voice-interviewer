@@ -1,0 +1,92 @@
+# Curated official documentation pages for the knowledge base.
+#
+# We deliberately ingest a SMALL, hand-picked set of pages per topic instead of
+# crawling whole sites: it respects the sites' terms, keeps ingestion fast, and
+# every page is relevant to interview topics. Adding a topic or page = editing
+# this file and re-running ingestion. No code changes needed.
+#
+# Licences (checked 2 Dec 2026; we store local copies only for retrieval, with
+# the source URL kept on every chunk for attribution):
+#   docs.python.org        Python Software Foundation License (PSF-2.0)
+#   scikit-learn.org       BSD-3-Clause
+#   huggingface.co/learn   Apache-2.0 (course and cookbook content)
+#   docs.langchain.com     MIT (LangChain docs repository)
+#   fastapi.tiangolo.com   MIT
+#
+# format: html (default) or markdown. LangChain docs serve Markdown when ".md" is
+# appended to a page URL; we fetch that cleaner version but cite the normal URL.
+
+topics:
+  Python:
+    licence: PSF-2.0
+    pages:
+      - url: https://docs.python.org/3/howto/functional.html
+      - url: https://docs.python.org/3/tutorial/classes.html
+      - url: https://docs.python.org/3/tutorial/errors.html
+      - url: https://docs.python.org/3/tutorial/datastructures.html
+      - url: https://docs.python.org/3/library/functools.html
+      - url: https://docs.python.org/3/library/contextlib.html
+      - url: https://docs.python.org/3/library/gc.html
+      - url: https://docs.python.org/3/library/asyncio-task.html
+      - url: https://docs.python.org/3/howto/descriptor.html
+      - url: https://docs.python.org/3/library/threading.html
+
+  Machine Learning:
+    licence: BSD-3-Clause (scikit-learn), Apache-2.0 (Hugging Face)
+    pages:
+      - url: https://scikit-learn.org/stable/modules/cross_validation.html
+      - url: https://scikit-learn.org/stable/common_pitfalls.html
+      - url: https://scikit-learn.org/stable/modules/preprocessing.html
+      - url: https://scikit-learn.org/stable/modules/model_evaluation.html
+      - url: https://scikit-learn.org/stable/modules/learning_curve.html
+      - url: https://scikit-learn.org/stable/modules/grid_search.html
+      - url: https://scikit-learn.org/stable/modules/ensemble.html
+      - url: https://scikit-learn.org/stable/modules/linear_model.html
+      - url: https://huggingface.co/learn/llm-course/chapter1/4
+
+  RAG:
+    licence: Apache-2.0 (Hugging Face), MIT (LangChain)
+    pages:
+      - url: https://huggingface.co/learn/cookbook/advanced_rag
+      - url: https://huggingface.co/learn/cookbook/rag_evaluation
+      - url: https://huggingface.co/learn/llm-course/chapter5/6
+      - url: https://docs.langchain.com/oss/python/langchain/rag
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langchain/retrieval
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/integrations/splitters/index
+        format: markdown
+
+  LangChain and LangGraph:
+    licence: MIT
+    pages:
+      - url: https://docs.langchain.com/oss/python/langgraph/overview
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langgraph/graph-api
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langgraph/persistence
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langgraph/interrupts
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langchain/agents
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langchain/models
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langchain/tools
+        format: markdown
+      - url: https://docs.langchain.com/oss/python/langchain/structured-output
+        format: markdown
+
+  FastAPI:
+    licence: MIT
+    pages:
+      - url: https://fastapi.tiangolo.com/tutorial/dependencies/
+      - url: https://fastapi.tiangolo.com/tutorial/dependencies/sub-dependencies/
+      - url: https://fastapi.tiangolo.com/tutorial/body/
+      - url: https://fastapi.tiangolo.com/tutorial/query-params/
+      - url: https://fastapi.tiangolo.com/tutorial/response-model/
+      - url: https://fastapi.tiangolo.com/tutorial/handling-errors/
+      - url: https://fastapi.tiangolo.com/tutorial/background-tasks/
+      - url: https://fastapi.tiangolo.com/tutorial/middleware/
+      - url: https://fastapi.tiangolo.com/async/
+      - url: https://fastapi.tiangolo.com/advanced/events/

@@ -132,6 +132,22 @@ class InterviewReport(BaseModel):
     previous_comparison: str | None = None  # filled in Phase 5 (long-term memory)
 
 
+class DocumentSection(BaseModel):
+    """One heading-delimited section of a documentation page."""
+
+    heading_path: list[str]  # e.g. ["Persistence", "Checkpoints", "Get state"]
+    text: str
+
+
+class LoadedDocument(BaseModel):
+    """A documentation page after loading and cleaning, before chunking."""
+
+    url: str
+    title: str
+    topic: str
+    sections: list[DocumentSection]
+
+
 class TranscriptionResult(BaseModel):
     text: str
     language: str
@@ -163,6 +179,7 @@ class QuestionOut(BaseModel):
     question_type: str
     difficulty: str
     is_follow_up: bool
+    sources: list[dict] = []  # documentation sections the question was grounded in
 
 
 class LastEvaluationOut(BaseModel):

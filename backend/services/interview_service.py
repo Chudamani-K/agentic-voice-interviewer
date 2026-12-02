@@ -142,6 +142,7 @@ def get_status(graph, thread_id: str, error: str | None = None) -> InterviewStat
             "question_type": current["question_type"],
             "difficulty": current["difficulty"],
             "is_follow_up": current["is_follow_up"],
+            "sources": current.get("sources", []),
         }
 
     last_evaluation = None

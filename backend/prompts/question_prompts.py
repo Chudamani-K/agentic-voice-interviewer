@@ -17,6 +17,10 @@ Rules:
 - expected_key_points: 3 to 5 short points a strong answer should contain.
   They are used later to grade the answer, so make them specific and checkable.
 - concept: the specific concept the question tests.
+- Reference documentation from the official docs is provided when available. Use it to
+  make the question technically accurate and to write expected key points that the
+  documentation supports. Do not copy sentences from it into the question, and do not
+  ask about trivia such as exact version numbers or parameter defaults.
 Return only the requested JSON."""
 
 MAIN_QUESTION_PROMPT = """Topic: {topic}
@@ -25,6 +29,9 @@ Difficulty: {difficulty}
 
 Questions already asked in this interview (do not repeat them):
 {previous_questions}
+
+Reference documentation:
+{documentation}
 """
 
 FOLLOW_UP_QUESTION_PROMPT = """Write a FOLLOW-UP question.
@@ -44,4 +51,7 @@ Difficulty: {difficulty}
 
 Questions already asked in this interview (do not repeat them):
 {previous_questions}
+
+Reference documentation:
+{documentation}
 """

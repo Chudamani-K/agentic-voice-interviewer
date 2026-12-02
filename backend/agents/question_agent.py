@@ -1,14 +1,17 @@
 """Agent 2: Question Generator.
 
-Responsibilities (Phase 1):
+Responsibilities:
 - Pick WHICH concept to ask about next: the next untested target concept of the
-  current topic from the plan, or the gap found by the Manager for a follow-up.
+  current topic from the plan, then untested concepts from the YAML catalogue,
+  or the gap found by the Manager for a follow-up.
+- Retrieve official documentation for that concept from ChromaDB (topic-filtered)
+  and use it to ground the question and its expected key points (Phase 2).
 - Generate the question at the difficulty chosen by the Manager.
-- Produce expected key points, which the Evaluator later grades against.
+- Produce expected key points, which the Evaluator later grades against, and keep
+  the documentation sources with the question.
 - Avoid repeating questions already asked in this interview.
 
-Later phases add: documentation retrieval from ChromaDB (Phase 2) and
-embedding-based duplicate detection across interviews (Phase 5).
+Phase 5 adds embedding-based duplicate detection across interviews.
 """
 
 import uuid
@@ -22,6 +25,7 @@ from backend.prompts.question_prompts import (
 )
 from backend.schemas import GeneratedQuestion
 from backend.services import llm_service
+from backend.tools import knowledge_tools
 
 
 def generate_question(state: dict) -> dict:
@@ -36,6 +40,7 @@ def generate_question(state: dict) -> dict:
     if is_follow_up:
         last = history[-1]
         concept = decision.get("focus_concept") or last["question"]["concept"]
+        docs = knowledge_tools.search_documentation(f"{topic['name']}: {concept}", topic=topic["name"])
         user_prompt = FOLLOW_UP_QUESTION_PROMPT.format(
             topic=topic["name"],
             previous_question=last["question"]["text"],
@@ -44,14 +49,18 @@ def generate_question(state: dict) -> dict:
             focus_concept=concept,
             difficulty=difficulty,
             previous_questions=previous_questions,
+            documentation=knowledge_tools.format_documentation_context(docs),
         )
     else:
         concept = choose_next_concept(topic, history)
+        search_query = f"{topic['name']}: {concept}" if concept else topic["name"]
+        docs = knowledge_tools.search_documentation(search_query, topic=topic["name"])
         user_prompt = MAIN_QUESTION_PROMPT.format(
             topic=topic["name"],
             concept=concept or f"any other important {topic['name']} concept not asked yet",
             difficulty=difficulty,
             previous_questions=previous_questions,
+            documentation=knowledge_tools.format_documentation_context(docs),
         )
 
     messages = [SystemMessage(content=QUESTION_SYSTEM_PROMPT), HumanMessage(content=user_prompt)]
@@ -68,21 +77,24 @@ def generate_question(state: dict) -> dict:
         "difficulty": difficulty,
         "expected_key_points": generated.expected_key_points,
         "is_follow_up": is_follow_up,
+        "sources": knowledge_tools.source_references(docs),
     }
 
 
 def choose_next_concept(topic: dict, history: list[dict]) -> str | None:
-    """Return the first planned concept of this topic that has not been asked yet.
+    """Return the next concept of this topic that has not been asked yet.
 
-    Returns None when all planned concepts were covered; the LLM then picks
-    another important concept of the topic.
+    Order: the planner's target concepts first, then other concepts from the
+    catalogue. Returns None only when everything was covered; the LLM then
+    picks another important concept of the topic.
     """
     asked = {
         record["question"]["concept"].strip().lower()
         for record in history
         if record["question"]["topic"] == topic["name"]
     }
-    for concept in topic["target_concepts"]:
+    candidates = list(topic["target_concepts"]) + knowledge_tools.get_topic_concepts(topic["name"])
+    for concept in candidates:
         if concept.strip().lower() not in asked:
             return concept
     return None

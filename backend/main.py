@@ -17,6 +17,7 @@ from backend.database.connection import create_pool, ensure_database_exists
 from backend.graph.checkpointer import create_checkpointer
 from backend.graph.workflow import build_graph
 from backend.services import llm_service
+from backend.tools import knowledge_tools
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
     pool = create_pool(settings)
     app.state.graph = build_graph(create_checkpointer(pool))
     llm_service.get_providers()  # build providers now and log any missing keys
+    knowledge_tools.search_documentation("warm-up", k=1)  # load the embedding model before the first interview
     try:
         yield
     finally:

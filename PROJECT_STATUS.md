@@ -6,7 +6,7 @@ Last updated: 2 December 2026
 |---|---|
 | 1. Foundation + text-only interview loop | **Complete** (tested, see below) |
 | 1b. Voice/avatar proof of concept | **Complete** (microphone still to be tried by the user) |
-| 2. RAG | Not started |
+| 2. RAG | **Complete** (tested, see below) |
 | 3. Answer Evaluator (dataset + metrics) | Not started |
 | 4. Interview Manager (hybrid LLM path) | Not started |
 | 5. Long-term memory (PostgreSQL) | Not started |
@@ -153,6 +153,68 @@ Verified in the app's Chromium browser pane at 1366×768:
   in their own browser.**
 - `pytest`: 59 passed. Phase 1 page (port 8501) unchanged.
 
+---
+
+## Phase 2: RAG over official documentation (complete)
+
+Build it (from the project root; ~1 min download, ~4-5 min embedding per chunk setting on this CPU):
+
+    python -m backend.knowledge_base.ingestion all
+    python -m evaluation.evaluate_system retrieval   # needs 600:100 and 2000:300 built too (see --help)
+
+What was built:
+- `sources.yaml`: 43 hand-picked official pages (Python 10, ML 9, RAG 6, LangChain/LangGraph 8, FastAPI 10) with
+  each site's licence. Downloaded once, politely (1 request/s, generic client name), into `data/knowledge_base/raw/`.
+  LangChain pages are fetched as their official `.md` versions. Local HTML/MD/PDF files can be added per topic in
+  `data/knowledge_base/local/<Topic>/`.
+- `loaders.py`: HTML (site-specific main-content selectors, navigation/footer removed, code kept exactly),
+  Markdown (front matter, MDX tags and site notices removed), PDF (one section per page). Headings are tracked
+  with a stack so skipped levels (h1 → h3) nest correctly; Python API entries (`functools.lru_cache`) become sections.
+- `chunking.py`: chunks never cross sections; sections under 200 chars merge into the next; long sections split on
+  line boundaries with overlap; each chunk starts with its heading path. Each chunk is tagged with a catalogue concept.
+- `concepts.yaml`: 47 concepts across the 5 topics, with aliases and related concepts.
+- `embeddings.py`: `BAAI/bge-small-en-v1.5` on CPU, loaded once (BGE query instruction added to queries only).
+- ChromaDB (cosine), one collection per chunk setting; metadata: topic, subtopic, concept, source URL, section title.
+- `retriever.py` + `tools/knowledge_tools.py`: topic-filtered semantic search; safe fallback to "no documentation"
+  if the index is missing; compact numbered context and source references for prompts.
+- Agents: the Question Generator retrieves 3 chunks for the concept it is asking about, grounds the question and
+  expected key points in them, and stores the source sections with the question (returned by the API).
+  The Planner sees the catalogue; after planned concepts run out the generator moves to untested catalogue concepts.
+
+### Retrieval evaluation (20 queries, `evaluation/retrieval_results.md`)
+
+Queries are written as natural interview-style questions (not copied headings), 4-6 per topic. A hit means the
+expected page AND section are in the top-k results (strict: a neighbouring section that also answers counts as a miss).
+
+| chunk size / overlap | chunks | section hit@1 | hit@3 | hit@5 | page hit@5 | MRR@5 | concept P@3 | latency |
+|---|---|---|---|---|---|---|---|---|
+| 600 / 100 | 2766 | 0.50 | 0.80 | 0.85 | 1.00 | 0.646 | 0.88 | ~35 ms |
+| **1200 / 200** | 1489 | 0.50 | 0.80 | **0.90** | 1.00 | **0.664** | 0.83 | ~35 ms |
+| 2000 / 300 | 1039 | 0.45 | 0.85 | 0.90 | 1.00 | 0.637 | 0.82 | ~35 ms |
+
+- **Chosen: 1200/200** (best MRR, tied best hit@5). Differences are 1 query out of 20, so they are not statistically
+  meaningful; 1200/200 is also the middle ground between precise small chunks and context-rich large ones.
+- **Manual relevance check of the top-1 result (1200/200):** about 16/20 clearly relevant, 2 partly relevant,
+  2 not relevant (garbage-collector thresholds → `gc.callbacks`; "more training data" → hyper-parameter search tips).
+  Several strict "misses" at rank 1 were neighbouring sections that also answer the question (e.g. scaler leakage →
+  "Inconsistent preprocessing").
+- **No hybrid search or reranking added:** the right page is always in the top 5 and the right section in 90% of
+  cases; with only 3 chunks per prompt the remaining misses are acceptable. Revisit if evaluator grounding (Phase 3)
+  shows problems.
+- Limitations: 20 queries written by us, one relevant section per query, concept tagging is alias-based.
+
+Tests: `tests/test_knowledge_base.py` (15 tests: loaders incl. PDF, heading stack, API entries, chunk size/overlap,
+section boundaries, metadata, catalogue/sources validity, context formatting, question generator grounding, real
+topic-filtered retrieval, missing-index fallback). Full suite: **74 passed** (plus live tests). The tests found a real
+bug (HTML entities in Markdown headings), now fixed.
+
+Live check (real LLMs + index): a LangGraph/FastAPI interview produced grounded questions with their sources
+(e.g. "Graph API overview > State"), start ≈ 8 s.
+
+Known issues:
+- Some sources come from overview pages when a more specific page exists (retrieval picks the most similar chunk).
+- Embedding the corpus takes ~4.5 min per chunk setting on this laptop CPU; queries are fast (~35 ms).
+
 ## Next
 
-Phase 2 (RAG): list files and confirm before starting (after the user approves the new UI).
+Phase 3 (Answer Evaluator): list files and confirm before starting.

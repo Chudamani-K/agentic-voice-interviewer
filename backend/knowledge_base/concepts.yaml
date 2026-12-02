@@ -1,0 +1,161 @@
+# Concept catalogue: small, manually maintained map of each interview topic.
+#
+# Used by:
+#   - the Planner: suggests target concepts per topic
+#   - the Question Generator: concept names drive documentation retrieval
+#   - chunking: tags each chunk with the concept whose aliases best match it
+#
+# name:    the concept as shown to the LLM and in reports
+# aliases: lowercase words/phrases that signal the concept in a heading or text
+# related: concepts that build on or connect to this one (for follow-ups)
+
+Python:
+  - name: Iterators and generators
+    aliases: [iterator, generator, yield, iter(, next(, generator expression, lazy]
+    related: [Comprehensions, Functional programming]
+  - name: Decorators and closures
+    aliases: [decorator, closure, wraps, functools.wraps]
+    related: [Functional programming]
+  - name: Functional programming
+    aliases: [functional, lambda, map, filter, reduce, partial, higher-order]
+    related: [Iterators and generators]
+  - name: Classes and OOP
+    aliases: [class, classes, inheritance, instance, multiple inheritance, mro, private variables]
+    related: [Descriptors and properties]
+  - name: Descriptors and properties
+    aliases: [descriptor, __get__, __set__, property, __set_name__]
+    related: [Classes and OOP]
+  - name: Exceptions and error handling
+    aliases: [exception, try, except, raise, finally, traceback, exception group]
+    related: [Context managers]
+  - name: Context managers
+    aliases: [context manager, with statement, contextmanager, __enter__, __exit__, exitstack]
+    related: [Exceptions and error handling]
+  - name: Data structures
+    aliases: [data structure, dictionary, dictionaries, tuple, comprehension, deque, stack, queue]
+    related: [Iterators and generators]
+  - name: Caching and memoization
+    aliases: [lru_cache, cache, cached_property, memoiz]
+    related: [Decorators and closures]
+  - name: Memory management and garbage collection
+    aliases: [garbage, gc, reference count, collection, generation, reference cycle]
+    related: [Classes and OOP]
+  - name: Concurrency and asyncio
+    aliases: [asyncio, coroutine, async, await, task, event loop, gather, timeout]
+    related: [Threading and the GIL]
+  - name: Threading and the GIL
+    aliases: [thread, threading, lock, gil, global interpreter lock, semaphore, race condition]
+    related: [Concurrency and asyncio]
+
+Machine Learning:
+  - name: Cross-validation
+    aliases: [cross-validation, cross validation, k-fold, kfold, stratified, cross_val_score, train/test split]
+    related: [Overfitting and underfitting, Hyperparameter tuning]
+  - name: Data leakage
+    aliases: [leakage, data leakage, pitfall, pipeline]
+    related: [Cross-validation, Preprocessing and scaling]
+  - name: Preprocessing and scaling
+    aliases: [preprocessing, standardization, scaling, standardscaler, normalization, encoding, one-hot, imputation]
+    related: [Data leakage]
+  - name: Evaluation metrics
+    aliases: [metric, accuracy, precision, recall, f1, roc, auc, confusion matrix, mean squared error, r2]
+    related: [Cross-validation]
+  - name: Overfitting and underfitting
+    aliases: [overfitting, underfitting, bias, variance, learning curve, validation curve, generalization]
+    related: [Regularization, Cross-validation]
+  - name: Hyperparameter tuning
+    aliases: [hyperparameter, grid search, gridsearchcv, randomized search, halving]
+    related: [Cross-validation]
+  - name: Ensemble methods
+    aliases: [ensemble, random forest, boosting, gradient boosting, bagging, stacking, voting]
+    related: [Overfitting and underfitting]
+  - name: Linear models and regularization
+    aliases: [linear regression, logistic regression, ridge, lasso, elastic-net, regularization, least squares]
+    related: [Overfitting and underfitting]
+  - name: Transformers and attention
+    aliases: [transformer, attention, encoder, decoder, pretraining, fine-tuning, transfer learning]
+    related: [Embeddings]
+
+RAG:
+  - name: Chunking
+    aliases: [chunk, chunking, text splitter, splitter, chunk size, overlap]
+    related: [Embeddings, Retrieval]
+  - name: Embeddings
+    aliases: [embedding, embeddings, vector, sentence transformer, encode]
+    related: [Semantic search, Vector stores]
+  - name: Vector stores
+    aliases: [vector store, vector database, vectorstore, chroma]
+    related: [Embeddings, Retrieval]
+  - name: Semantic search
+    aliases: [semantic search, similarity search, cosine, nearest neighbor, faiss]
+    related: [Embeddings, Retrieval]
+  - name: Retrieval
+    aliases: [retrieval, retriever, retrieve, top-k]
+    related: [Reranking, Hybrid search]
+  - name: Hybrid search
+    aliases: [hybrid, bm25, keyword search, sparse]
+    related: [Retrieval]
+  - name: Reranking
+    aliases: [rerank, reranker, reranking, cross-encoder, colbert]
+    related: [Retrieval]
+  - name: RAG evaluation
+    aliases: [evaluation, evaluate, judge, faithfulness, groundedness, synthetic dataset, benchmark]
+    related: [Retrieval]
+  - name: RAG pipelines and agents
+    aliases: [rag chain, rag agent, retrieval-augmented, augmented generation, rag pipeline]
+    related: [Retrieval]
+
+LangChain and LangGraph:
+  - name: StateGraph and state
+    aliases: [stategraph, state schema, reducer, typeddict, messagesstate, graph state]
+    related: [Nodes and edges]
+  - name: Nodes and edges
+    aliases: [nodes, edges, add_node, add_edge, normal edges]
+    related: [Conditional edges]
+  - name: Conditional edges
+    aliases: [conditional edge, add_conditional_edges, routing, command, send]
+    related: [Nodes and edges]
+  - name: Checkpointing and persistence
+    aliases: [checkpoint, checkpointer, persistence, thread_id, thread, postgressaver, memory saver, replay, get_state]
+    related: [Interrupts and human-in-the-loop]
+  - name: Interrupts and human-in-the-loop
+    aliases: [interrupt, human-in-the-loop, resume, command(resume, approve, pause]
+    related: [Checkpointing and persistence]
+  - name: Agents and tools
+    aliases: [agent, agents, create_agent, tools, tool calling]
+    related: [Structured output]
+  - name: Chat models
+    aliases: [chat model, chat models, init_chat_model, streaming, batch, temperature]
+    related: [Structured output]
+  - name: Structured output
+    aliases: [structured output, with_structured_output, json schema, response_format, providerstrategy, toolstrategy]
+    related: [Chat models]
+
+FastAPI:
+  - name: Dependency injection
+    aliases: [depends, dependency, dependencies, sub-dependencies, injection, use_cache]
+    related: [Request validation]
+  - name: Request body and validation
+    aliases: [request body, pydantic model, basemodel, validation]
+    related: [Response models]
+  - name: Path and query parameters
+    aliases: [query parameter, query parameters, path parameter, path parameters]
+    related: [Request body and validation]
+  - name: Response models
+    aliases: [response_model, response model, return type, filter data, exclude]
+    related: [Request body and validation]
+  - name: Error handling
+    aliases: [httpexception, exception handler, handling errors, status code, requestvalidationerror]
+    related: [Middleware]
+  - name: Background tasks
+    aliases: [background, backgroundtasks, background task]
+    related: [Async and concurrency]
+  - name: Middleware
+    aliases: [middleware, call_next, cors]
+    related: [Error handling]
+  - name: Async and concurrency
+    aliases: [async def, await, concurrency, parallelism, threadpool, coroutines]
+    related: [Background tasks]
+  - name: Lifespan events
+    aliases: [lifespan, startup, shutdown, asynccontextmanager]
+    related: [Async and concurrency]

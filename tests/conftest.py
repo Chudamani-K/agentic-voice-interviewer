@@ -47,6 +47,7 @@ class FakeLLM:
 
     def respond(self, schema, messages):
         self.calls[schema.__name__] = self.calls.get(schema.__name__, 0) + 1
+        self.last_messages = messages
         if self.fail:
             raise llm_service.AllProvidersFailedError("simulated outage")
         if schema is InterviewPlan:
@@ -94,6 +95,16 @@ def fake_llm(monkeypatch):
 
     monkeypatch.setattr(llm_service, "generate_structured", fake_generate_structured)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def no_documentation_search(monkeypatch, request):
+    """Agent/graph/API tests do not need the real ChromaDB index; RAG tests opt out."""
+    if "uses_knowledge_base" in request.keywords:
+        return
+    from backend.tools import knowledge_tools
+
+    monkeypatch.setattr(knowledge_tools, "search_documentation", lambda *args, **kwargs: [])
 
 
 @pytest.fixture(scope="session")

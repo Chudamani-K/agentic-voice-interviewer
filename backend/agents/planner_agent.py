@@ -8,8 +8,9 @@ Responsibilities (Phase 1, topic mode):
 The split is deliberate: judging what matters is a reasoning task (LLM),
 dividing N questions fairly is arithmetic (Python, deterministic and testable).
 
+Since Phase 2 the planner sees the YAML concept catalogue for each topic.
 Later phases add: resume/JD analysis (Phase 6), candidate history and weak
-concepts (Phase 5), and the YAML concept catalogue (Phase 2).
+concepts (Phase 5).
 """
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -17,6 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from backend.prompts.planner_prompts import PLANNER_SYSTEM_PROMPT, PLANNER_USER_PROMPT
 from backend.schemas import InterviewPlan, PlannedTopic
 from backend.services import llm_service
+from backend.tools import knowledge_tools
 
 # Main questions (follow-ups not included) per interview length.
 # Spec targets: 15 min -> 6-8 questions, 30 min -> 10-15 questions.
@@ -38,6 +40,10 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
                 difficulty=difficulty,
                 duration=duration_minutes,
                 total_questions=total_questions,
+                catalogue="\n".join(
+                    f"- {topic}: {', '.join(knowledge_tools.get_topic_concepts(topic)) or '(none)'}"
+                    for topic in selected_topics
+                ),
             )
         ),
     ]

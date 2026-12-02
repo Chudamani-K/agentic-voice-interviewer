@@ -23,4 +23,8 @@ PLANNER_USER_PROMPT = """Interview mode: topic-based
 Selected topics: {topics}
 Requested difficulty: {difficulty}
 Interview duration: {duration} minutes (about {total_questions} main questions in total)
+
+Concept catalogue for the selected topics (prefer these exact names for
+target_concepts; add other concepts only if clearly important):
+{catalogue}
 """

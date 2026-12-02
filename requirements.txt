@@ -1,5 +1,6 @@
 # Phase 1 dependencies (tested with Python 3.12 on Windows 11).
-# Later phases add: chromadb, sentence-transformers, pypdf, beautifulsoup4, pyyaml (RAG/resume).
+# PyTorch is pulled in by sentence-transformers; for the smaller CPU-only build install with
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Agent orchestration + short-term memory
 langgraph==1.2.25
@@ -24,6 +25,13 @@ python-multipart==0.0.34
 # Frontend
 streamlit==1.68.0
 requests==2.34.2
+
+# RAG knowledge base (Phase 2)
+chromadb==1.5.9
+sentence-transformers==6.3.0
+beautifulsoup4==4.15.0
+pyyaml==6.0.4
+pypdf==7.2.0
 
 # Voice (Phase 1b)
 faster-whisper==1.2.1
