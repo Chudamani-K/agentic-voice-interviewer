@@ -19,5 +19,6 @@ if api_client.health():
 else:
     st.error(f"Backend not reachable at {api_client.BACKEND_URL}. Start it with: uvicorn backend.main:app")
 
+st.page_link("pages/1_Resume_Interview.py", label="Start a resume-based interview", icon="📄")
 st.page_link("pages/2_Topic_Interview.py", label="Start a topic-based interview", icon="📝")
-st.caption("Resume-based interviews, voice answers and the animated interviewer are added in later phases.")
+st.caption("Voice answers and the animated interviewer are integrated in later phases.")

@@ -17,6 +17,7 @@ from backend.database.connection import create_pool, create_schema, ensure_datab
 from backend.graph.checkpointer import create_checkpointer  # noqa: E402
 from backend.graph.workflow import build_graph  # noqa: E402
 from backend.schemas import (  # noqa: E402
+    CandidateProfile,
     DimensionScore,
     Evaluation,
     GeneratedQuestion,
@@ -28,6 +29,24 @@ from backend.schemas import (  # noqa: E402
 from backend.services import llm_service  # noqa: E402
 
 get_settings.cache_clear()
+
+
+# A typical junior profile: strong Python + FastAPI, a little RAG; the job requires RAG and LangGraph.
+SAMPLE_PROFILE = {
+    "skills": ["REST APIs", "unit testing"],
+    "programming_languages": ["Python", "SQL"],
+    "frameworks_and_tools": ["FastAPI", "Django", "pandas", "pytest", "PostgreSQL"],
+    "projects": [
+        {"name": "Order API", "summary": "Built a FastAPI service for orders with Pydantic validation.",
+         "technologies": ["Python", "FastAPI", "PostgreSQL"]},
+        {"name": "Docs chatbot", "summary": "Prototype chatbot answering questions over company docs.",
+         "technologies": ["Python", "ChromaDB"]},
+    ],
+    "years_of_experience": 1.5,
+    "experience_summary": "Backend developer building Python APIs.",
+    "job_required_skills": ["RAG", "LangGraph", "Python"],
+    "job_nice_to_have_skills": ["FastAPI"],
+}
 
 
 class FakeLLM:
@@ -48,6 +67,7 @@ class FakeLLM:
         self.manager_action = "next_question"  # what the fake Manager LLM decides
         self.manager_difficulty_change = 0
         self.manager_focus = ""
+        self.profile = SAMPLE_PROFILE  # what the fake resume extraction returns
 
     def respond(self, schema, messages):
         self.calls[schema.__name__] = self.calls.get(schema.__name__, 0) + 1
@@ -82,6 +102,8 @@ class FakeLLM:
                 communication_clarity=dimension, missing_key_point_numbers=self.missing,
                 inaccuracies=[], feedback="test feedback", answer_contains_instructions=False,
             )
+        if schema is CandidateProfile:
+            return CandidateProfile(**self.profile)
         if schema is ManagerLLMDecision:
             return ManagerLLMDecision(action=self.manager_action, difficulty_change=self.manager_difficulty_change,
                                       focus_concept=self.manager_focus, reason="fake LLM judgement")

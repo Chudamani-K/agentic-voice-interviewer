@@ -62,4 +62,6 @@ def test_unknown_interview_returns_404(client):
 def test_invalid_requests_are_rejected(client):
     assert _start(client, topics=["Kubernetes"]).status_code == 422
     assert _start(client, duration_minutes=20).status_code == 422
-    assert _start(client, mode="resume").status_code == 400
+    assert _start(client, mode="resume").status_code == 422  # resume mode must not send topics
+    assert _start(client, mode="resume", topics=[]).status_code == 400  # no resume_id
+    assert _start(client, mode="resume", topics=[], resume_id="missing").status_code == 400

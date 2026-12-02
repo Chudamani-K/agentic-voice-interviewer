@@ -13,8 +13,10 @@ from collections import defaultdict
 
 from langgraph.types import Command
 
+from backend.database import repository
 from backend.schemas import InterviewStatusResponse, StartInterviewRequest
 from backend.services.llm_service import AllProvidersFailedError
+from backend.tools import resume_tools
 
 logger = logging.getLogger("interview_service")
 
@@ -27,8 +29,8 @@ class AnswerConflictError(Exception):
     """The answer does not belong to the question that is currently pending."""
 
 
-class ModeNotAvailableError(Exception):
-    pass
+class InvalidInterviewRequestError(Exception):
+    """The request cannot start an interview (unknown resume, no supported topics, ...)."""
 
 
 # One lock per interview, so two quick submissions (double click, Streamlit rerun)
@@ -41,24 +43,51 @@ def _config(thread_id: str) -> dict:
 
 
 def start_interview(graph, request: StartInterviewRequest) -> InterviewStatusResponse:
-    if request.mode != "topic":
-        raise ModeNotAvailableError("Resume-based interviews are added in Phase 6.")
-
     thread_id = str(uuid.uuid4())
     initial_state = {
         "thread_id": thread_id,
         "candidate_id": request.candidate_id,
         "mode": request.mode,
-        "selected_topics": request.topics,
-        "start_difficulty": request.difficulty,
         "duration_minutes": request.duration_minutes,
         "qa_history": [],
     }
+    if request.mode == "topic":
+        if not request.topics:
+            raise InvalidInterviewRequestError("Select at least one topic.")
+        initial_state.update(selected_topics=request.topics, start_difficulty=request.difficulty or "medium",
+                             resume_id=None, resume=None)
+    else:
+        initial_state.update(_resume_mode_state(request))
+
     started = time.perf_counter()
     # Runs planner + first question, then stops at interrupt() in await_answer.
     error = _run_graph(graph, initial_state, thread_id)
     logger.info("interview_started thread_id=%s duration_ms=%d", thread_id, (time.perf_counter() - started) * 1000)
     return get_status(graph, thread_id, error)
+
+
+def _resume_mode_state(request: StartInterviewRequest) -> dict:
+    """Topics and difficulty for a resume interview come from the parsed resume (POST /resumes)."""
+    if not request.resume_id:
+        raise InvalidInterviewRequestError("Resume mode needs a resume_id from POST /resumes.")
+    resume = repository.get_resume(request.resume_id)
+    if resume is None:
+        raise InvalidInterviewRequestError("Resume not found. Upload it again.")
+    if resume["candidate_id"] != request.candidate_id:
+        raise InvalidInterviewRequestError("This resume belongs to a different candidate ID.")
+    topics = resume_tools.select_topics(resume["topic_evidence"], request.duration_minutes)
+    if not topics:
+        raise InvalidInterviewRequestError(
+            "No supported topics (Python, Machine Learning, RAG, LangChain and LangGraph, FastAPI) "
+            "were found in this resume or job description.")
+    evidence = [item for item in resume["topic_evidence"] if item["topic"] in topics]
+    return {
+        "selected_topics": topics,
+        "start_difficulty": request.difficulty or resume_tools.suggest_difficulty(resume["profile"]["years_of_experience"]),
+        "resume_id": request.resume_id,
+        "resume": {"profile": resume["profile"], "topic_evidence": evidence,
+                   "job_description": resume["job_description"]},
+    }
 
 
 def submit_answer(graph, thread_id: str, question_id: str, answer: str, input_type: str = "text") -> InterviewStatusResponse:
@@ -143,6 +172,7 @@ def get_status(graph, thread_id: str, error: str | None = None) -> InterviewStat
             "difficulty": current["difficulty"],
             "is_follow_up": current["is_follow_up"],
             "sources": current.get("sources", []),
+            "project": current.get("project"),
         }
 
     last_evaluation = None

@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend.api import interview_routes, report_routes
+from backend.api import interview_routes, report_routes, resume_routes
 from backend.config import get_settings
 from backend.database.connection import create_pool, create_schema, ensure_database_exists, set_pool
 from backend.graph.checkpointer import create_checkpointer
@@ -43,6 +43,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="AI Voice Interviewer", lifespan=lifespan)
 app.include_router(interview_routes.router)
 app.include_router(report_routes.router)
+app.include_router(resume_routes.router)
 
 
 @app.get("/health")

@@ -40,6 +40,27 @@ class LLMOutput(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Resume profile extraction (resume mode)
+# ---------------------------------------------------------------------------
+class ResumeProject(LLMOutput):
+    name: str
+    summary: str  # one or two sentences: what it does and the candidate's role
+    technologies: list[str]
+
+
+class CandidateProfile(LLMOutput):
+    skills: list[str]
+    programming_languages: list[str]
+    frameworks_and_tools: list[str]
+    projects: list[ResumeProject]
+    years_of_experience: float  # 0 if unclear
+    experience_summary: str
+    # From the optional job description (empty lists when none was given)
+    job_required_skills: list[str]
+    job_nice_to_have_skills: list[str]
+
+
+# ---------------------------------------------------------------------------
 # Planner agent
 # ---------------------------------------------------------------------------
 class PlannedTopic(LLMOutput):
@@ -177,9 +198,18 @@ class TranscriptionResult(BaseModel):
 class StartInterviewRequest(BaseModel):
     candidate_id: str
     mode: Literal["topic", "resume"] = "topic"
-    topics: list[str]
-    difficulty: Difficulty = "medium"
+    topics: list[str] = []  # topic mode only
+    resume_id: str | None = None  # resume mode only (from POST /resumes)
+    difficulty: Difficulty | None = None  # resume mode: derived from experience when not given
     duration_minutes: Literal[15, 30] = 15
+
+
+class ResumeUploadResponse(BaseModel):
+    resume_id: str
+    candidate_id: str
+    profile: CandidateProfile
+    topics: list[dict]  # supported topics found, with evidence and gap analysis
+    suggested_difficulty: Difficulty
 
 
 class TextAnswerRequest(BaseModel):
@@ -196,6 +226,7 @@ class QuestionOut(BaseModel):
     difficulty: str
     is_follow_up: bool
     sources: list[dict] = []  # documentation sections the question was grounded in
+    project: str | None = None  # resume mode: the candidate's project this question is about
 
 
 class LastEvaluationOut(BaseModel):

@@ -9,7 +9,11 @@ from fastapi import APIRouter, HTTPException, Request
 from backend.config import AVAILABLE_TOPICS, DIFFICULTY_LEVELS
 from backend.schemas import InterviewReport, InterviewStatusResponse, StartInterviewRequest, TextAnswerRequest
 from backend.services import interview_service
-from backend.services.interview_service import AnswerConflictError, InterviewNotFoundError, ModeNotAvailableError
+from backend.services.interview_service import (
+    AnswerConflictError,
+    InterviewNotFoundError,
+    InvalidInterviewRequestError,
+)
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
@@ -26,13 +30,20 @@ def interview_options() -> dict:
 
 @router.post("", response_model=InterviewStatusResponse)
 def create_and_start_interview(body: StartInterviewRequest, request: Request):
-    """Create an interview, plan it and return the first question (graph pauses at interrupt)."""
-    unknown = [topic for topic in body.topics if topic not in AVAILABLE_TOPICS]
-    if not body.topics or unknown:
-        raise HTTPException(422, f"Choose topics from {AVAILABLE_TOPICS}. Unknown: {unknown}")
+    """Create an interview, plan it and return the first question (graph pauses at interrupt).
+
+    Topic mode: send `topics`. Resume mode: send `resume_id` from POST /resumes (no topics:
+    a combined resume + manual topics mode is intentionally not supported).
+    """
+    if body.mode == "topic":
+        unknown = [topic for topic in body.topics if topic not in AVAILABLE_TOPICS]
+        if not body.topics or unknown:
+            raise HTTPException(422, f"Choose topics from {AVAILABLE_TOPICS}. Unknown: {unknown}")
+    elif body.topics:
+        raise HTTPException(422, "Resume mode chooses topics from the resume; do not send topics.")
     try:
         return interview_service.start_interview(_graph(request), body)
-    except ModeNotAvailableError as error:
+    except InvalidInterviewRequestError as error:
         raise HTTPException(400, str(error)) from error
 
 

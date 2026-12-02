@@ -1,6 +1,9 @@
 """Agent 1: Interview Planner.
 
-Responsibilities (Phase 1, topic mode):
+Responsibilities:
+- Topic mode: plan the topics the candidate selected.
+- Resume mode: plan the supported topics found on the resume / job description, using the
+  candidate's experience, projects, the job's requirements and a rule-based gap analysis.
 - LLM: decide each topic's importance and the concepts worth examining.
 - Python: check the LLM's plan against what the candidate actually selected,
   then allocate the question budget across topics by importance and duration.
@@ -12,12 +15,18 @@ Since Phase 2 the planner sees the YAML concept catalogue for each topic.
 Since Phase 5 it uses the candidate's long-term memory: the LLM sees past scores
 and weak concepts, and Python re-tests weak concepts first and raises the
 importance of topics scored below 5 last time.
-Phase 6 adds resume/JD analysis.
+Since Phase 6 it plans resume-based interviews: job-required topics the resume barely
+shows ("gaps", found by resume_tools) always stay critical.
 """
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from backend.prompts.planner_prompts import PLANNER_SYSTEM_PROMPT, PLANNER_USER_PROMPT
+from backend.prompts.planner_prompts import (
+    PLANNER_SYSTEM_PROMPT,
+    PLANNER_USER_PROMPT,
+    RESUME_MODE_DESCRIPTION,
+    TOPIC_MODE_DESCRIPTION,
+)
 from backend.schemas import InterviewPlan, PlannedTopic
 from backend.services import llm_service
 from backend.tools import knowledge_tools
@@ -30,10 +39,12 @@ QUESTION_BUDGET = {15: 7, 30: 12}
 IMPORTANCE_WEIGHTS = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 
 
-def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: int, history: dict | None = None) -> dict:
+def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: int, history: dict | None = None,
+                resume: dict | None = None) -> dict:
     """Build the interview plan. Returns a plain dict to store in graph state.
 
     history: the candidate's long-term memory (memory_tools.retrieve_candidate_history).
+    resume: resume mode only: {"profile", "topic_evidence", "job_description"}.
     """
     total_questions = QUESTION_BUDGET[duration_minutes]
     history = history or {}
@@ -42,6 +53,7 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
         SystemMessage(content=PLANNER_SYSTEM_PROMPT),
         HumanMessage(
             content=PLANNER_USER_PROMPT.format(
+                mode_description=describe_resume(resume) if resume else TOPIC_MODE_DESCRIPTION,
                 topics=", ".join(selected_topics),
                 difficulty=difficulty,
                 duration=duration_minutes,
@@ -58,6 +70,8 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
 
     topics = align_topics_with_selection(llm_plan.topics, selected_topics)
     topics = apply_history(topics, history)
+    if resume:
+        topics = apply_resume_gaps(topics, resume["topic_evidence"])
     quotas = allocate_questions(topics, total_questions)
 
     return {
@@ -68,6 +82,31 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
             for topic, quota in zip(topics, quotas)
         ],
     }
+
+
+def describe_resume(resume: dict) -> str:
+    profile = resume["profile"]
+    projects = "\n".join(
+        f"- {project['name']}: {project['summary']} (technologies: {', '.join(project['technologies'])})"
+        for project in profile["projects"]
+    ) or "(none listed)"
+    evidence = "\n".join(
+        f"- {item['topic']}: {item['importance']} ({item['reason']}; {item['resume_mentions']} resume mention(s))"
+        for item in resume["topic_evidence"]
+    )
+    return RESUME_MODE_DESCRIPTION.format(
+        years=profile["years_of_experience"],
+        experience_summary=profile["experience_summary"],
+        projects=projects,
+        job_requirements=", ".join(profile["job_required_skills"]) or "(no job description)",
+        evidence=evidence,
+    )
+
+
+def apply_resume_gaps(topics: list[PlannedTopic], topic_evidence: list[dict]) -> list[PlannedTopic]:
+    """A topic the job requires but the resume barely shows is always critical."""
+    gaps = {item["topic"] for item in topic_evidence if item["importance"] == "critical"}
+    return [topic.model_copy(update={"importance": "critical"}) if topic.name in gaps else topic for topic in topics]
 
 
 def format_history(history: dict) -> str:

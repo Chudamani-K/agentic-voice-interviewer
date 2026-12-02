@@ -38,10 +38,23 @@ def timed(node_function):
 
 @timed
 def prepare_topic_context(state: InterviewState) -> dict:
-    """Validate the selected topics and initialise progress fields."""
+    """Topic mode: validate the selected topics and initialise progress fields."""
     unknown = [topic for topic in state["selected_topics"] if topic not in AVAILABLE_TOPICS]
     if unknown or not state["selected_topics"]:
         raise ValueError(f"Unsupported or missing topics: {unknown or 'none selected'}")
+    return _initial_progress(state)
+
+
+@timed
+def prepare_resume_context(state: InterviewState) -> dict:
+    """Resume mode: the API already parsed the resume and chose the topics from it
+    (resume_tools); check that the profile and at least one supported topic are present."""
+    if not state.get("resume") or not state["selected_topics"]:
+        raise ValueError("Resume mode needs a parsed resume with at least one supported topic")
+    return _initial_progress(state)
+
+
+def _initial_progress(state: InterviewState) -> dict:
     return {
         "current_topic_index": 0,
         "current_difficulty": state["start_difficulty"],
@@ -65,7 +78,7 @@ def load_candidate_history(state: InterviewState) -> dict:
 @timed
 def planner_node(state: InterviewState) -> dict:
     plan = planner_agent.create_plan(state["selected_topics"], state["start_difficulty"], state["duration_minutes"],
-                                     history=state.get("candidate_history"))
+                                     history=state.get("candidate_history"), resume=state.get("resume"))
     # The interview clock starts once the plan is ready, i.e. just before the first question.
     # Start with the most important topic.
     return {

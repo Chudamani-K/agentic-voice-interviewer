@@ -68,9 +68,28 @@ def complete_interview(interview_id: str, candidate_id: str, report: dict) -> No
                 )
 
 
+def save_resume(resume_id: str, candidate_id: str, profile: dict, job_description: str, topic_evidence: list[dict]) -> None:
+    with get_pool().connection() as conn:
+        conn.execute("INSERT INTO candidates (candidate_id) VALUES (%s) ON CONFLICT DO NOTHING", (candidate_id,))
+        conn.execute(
+            """INSERT INTO resumes (resume_id, candidate_id, profile, job_description, topic_evidence)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (resume_id, candidate_id, Jsonb(profile), job_description, Jsonb(topic_evidence)),
+        )
+
+
 # ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
+def get_resume(resume_id: str) -> dict | None:
+    with get_pool().connection() as conn:
+        row = conn.execute(
+            "SELECT resume_id, candidate_id, profile, job_description, topic_evidence FROM resumes WHERE resume_id = %s",
+            (resume_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def get_completed_interviews(candidate_id: str, exclude_interview_id: str | None = None, limit: int = 5) -> list[dict]:
     """Most recent completed interviews first, with their reports."""
     with get_pool().connection() as conn:

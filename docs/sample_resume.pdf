@@ -1,0 +1,20 @@
+%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length 1162>>stream
+BT /F1 10 Tf 30 750 Td (Alex Sample - Junior Backend Engineer (fictional sample resume)) Tj 0 -16 Td () Tj 0 -16 Td (EXPERIENCE) Tj 0 -16 Td (Software Engineer, Example Logistics (Jan 2025 - present, 1.5 years)) Tj 0 -16 Td (- Built and maintained REST APIs in Python with FastAPI, Pydantic and PostgreSQL.) Tj 0 -16 Td (- Wrote pytest suites and added async endpoints for a shipment tracking service.) Tj 0 -16 Td () Tj 0 -16 Td (PROJECTS) Tj 0 -16 Td (Order Tracking API: FastAPI microservice with dependency injection for DB sessions,) Tj 0 -16 Td (  background tasks for email notifications, and JWT authentication. Tech: Python, FastAPI, PostgreSQL.) Tj 0 -16 Td (Docs Assistant: chatbot that answers questions over internal wiki pages. Split pages into chunks,) Tj 0 -16 Td (  created embeddings with sentence-transformers and stored them in ChromaDB; top-3 retrieval. Tech: Python, ChromaDB.) Tj 0 -16 Td (Sales Forecast: weekly demand prediction with scikit-learn random forest and cross-validation.) Tj 0 -16 Td () Tj 0 -16 Td (SKILLS) Tj 0 -16 Td (Python, SQL, FastAPI, Django, pandas, scikit-learn, Docker, Git, REST APIs, unit testing) Tj 0 -16 Td ET
+endstreamendobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000052 00000 n 
+0000000101 00000 n 
+0000000211 00000 n 
+0000001420 00000 n 
+trailer<</Size 6/Root 1 0 R>>
+startxref
+1481
+%%EOF

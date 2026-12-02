@@ -17,6 +17,8 @@ class InterviewState(TypedDict, total=False):
     start_difficulty: str
     duration_minutes: int
     started_at: float  # unix time; used by the Manager for the time budget
+    resume_id: str | None  # resume mode only
+    resume: dict[str, Any] | None  # resume mode: {"profile", "topic_evidence", "job_description"}
 
     # --- long-term memory loaded before planning (memory_tools.retrieve_candidate_history) ---
     candidate_history: dict[str, Any]

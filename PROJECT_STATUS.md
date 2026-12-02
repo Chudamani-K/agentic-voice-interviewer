@@ -10,7 +10,7 @@ Last updated: 2 December 2026
 | 3. Answer Evaluator (dataset + metrics) | **Complete** (measured, see below) |
 | 4. Interview Manager (hybrid LLM path) | **Complete** (tested, see below) |
 | 5. Long-term memory (PostgreSQL) | **Complete** (tested, see below) |
-| 6. Resume + topic modes | Not started (topic mode exists since Phase 1) |
+| 6. Resume + topic modes | **Complete** (tested, see below) |
 | 7. Voice | Not started |
 | 8. Avatar + UI | Not started |
 | 9. Docker + final quality | Not started (Docker Desktop not installed yet) |
@@ -370,6 +370,57 @@ Known issues:
   concept statistics.
 - The thresholds were calibrated on a small set of pairs; a looser paraphrase (0.74) would not be caught.
 
+---
+
+## Phase 6: Resume-based and topic-based interview modes (complete)
+
+**Flow:** `POST /resumes` (PDF + optional job description) → `resume_parser` extracts text (PDF check, ≤ 5 MB,
+≤ 6 pages, rejects image-only PDFs; logs sizes only) → **one LLM call** (`resume_tools.extract_candidate_profile`)
+returns a validated `CandidateProfile`: skills, languages, frameworks/tools, up to 5 projects (summary +
+technologies), years of experience, and the job's required / nice-to-have skills (no personal details; resume and
+JD fenced as untrusted documents) → **rule-based topic mapping and gap analysis** (`find_interview_topics`):
+
+| Evidence | Importance |
+|---|---|
+| required by the job, ≤ 1 mention on the resume (a gap) | critical (always kept critical by the Planner) |
+| required by the job and claimed on the resume | high (verify the claim) |
+| only on the resume, used in a project | medium |
+| only mentioned on the resume | low |
+
+Ties are broken by how much the job emphasises the topic, then resume mentions. Only the profile, JD and topic
+evidence are stored (`resumes` table), never the raw resume text or file.
+
+`POST /interviews {mode: "resume", resume_id}` → the top 3 (15 min) or 4 (30 min) topics, starting difficulty from
+experience (< 1 yr easy, < 4 medium, else hard; overridable) → conditional entry routes to `prepare_resume_context` →
+the Planner sees experience, projects, JD requirements and the evidence → the Question Generator makes **every other
+main question of a topic about one of the candidate's own projects** that used that topic's technologies (rotating
+projects), and records which project. Topic mode is unchanged; no combined mode (the API rejects topics in resume
+mode). Both modes support 15 and 30 minutes.
+
+**Frontend:** new `1_Resume_Interview.py` (upload → "What we found" + "Interview focus" with gaps and projects →
+start); shared `components/interview_ui.py` (question with project caption and documentation sources, feedback,
+manager decision, report with previous-interview comparison) used by both pages.
+
+Tests: `tests/test_tools.py` (15 tests: PDF extraction, bad uploads (empty, not PDF, image-only), gap analysis,
+no-JD importances, whole-word keyword matching ("storage" ≠ RAG), topic selection per duration, difficulty,
+profile prompt fencing, resume-aware planner keeps gaps critical, project-question alternation, upload → resume
+interview end-to-end with project question, bad upload 400, another candidate's resume rejected, no mutation).
+Full suite: **125 passed**.
+
+Live check (fictional sample resume `docs/sample_resume.pdf` + an AI Engineer job description, real LLMs):
+- Upload 3.8-4.0 s; the profile listed 3 projects with correct technologies and 1.5 years experience.
+- LangChain/LangGraph = **critical gap** (required, not on the resume), RAG high, Python high, FastAPI high, ML high;
+  15-min interview → LangGraph, RAG, Python. (The first version ignored how much the job emphasised RAG and chose
+  FastAPI instead; tie-breaking by job emphasis fixed it.)
+- Project questions, e.g. "In your Docs Assistant project … how did you determine the chunk size and overlap…" and
+  (via the UI, no JD) "In your Order Tracking API … why inject the database session using yield…".
+
+Known issues / limits:
+- Only the 5 supported topics can be interviewed; other resume technologies (e.g. Docker) are listed but not examined.
+- Topic mapping uses a keyword list (`TOPIC_KEYWORDS`); unusual wording can be missed.
+- An LLM-generated project question can contain a small inaccuracy (one called `Depends` a decorator); the evaluator
+  still grades against documentation-backed key points.
+
 ## Next
 
-Phase 6 (Resume-based interviews: PDF parsing, optional job description, resume-based planning): list files and confirm before starting.
+Phase 7 (Voice: Faster-Whisper and Edge TTS integrated with the API and LangGraph interrupt/resume): list files and confirm before starting.

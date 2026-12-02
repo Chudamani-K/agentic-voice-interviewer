@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS evaluations (
 );
 CREATE INDEX IF NOT EXISTS evaluations_candidate_idx ON evaluations (candidate_id, topic);
 
+-- Resume mode: only the extracted profile and the job description are stored,
+-- never the raw resume text or the PDF file.
+CREATE TABLE IF NOT EXISTS resumes (
+    resume_id        TEXT PRIMARY KEY,
+    candidate_id     TEXT NOT NULL REFERENCES candidates(candidate_id),
+    profile          JSONB NOT NULL,
+    job_description  TEXT NOT NULL DEFAULT '',
+    topic_evidence   JSONB NOT NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS topic_scores (
     interview_id       TEXT NOT NULL REFERENCES interviews(interview_id),
     candidate_id       TEXT NOT NULL,

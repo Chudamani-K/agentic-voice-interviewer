@@ -9,11 +9,11 @@ Responsibilities:
 - Generate the question at the difficulty chosen by the Manager.
 - Produce expected key points, which the Evaluator later grades against, and keep
   the documentation sources with the question.
-- Avoid repeating questions already asked in this interview.
-
 - Reject semantic duplicates of questions asked earlier in this interview or in the
   candidate's past interviews (embedding similarity): regenerate with an "avoid" note,
   then switch to a different concept (Phase 5).
+- Resume mode: every other main question of a topic asks how the candidate applied the
+  concept in one of their own projects (Phase 6).
 """
 
 import logging
@@ -24,11 +24,12 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from backend.prompts.question_prompts import (
     FOLLOW_UP_QUESTION_PROMPT,
     MAIN_QUESTION_PROMPT,
+    PROJECT_CONTEXT_PROMPT,
     QUESTION_SYSTEM_PROMPT,
 )
 from backend.schemas import GeneratedQuestion
 from backend.services import llm_service
-from backend.tools import knowledge_tools, question_tools
+from backend.tools import knowledge_tools, question_tools, resume_tools
 
 logger = logging.getLogger("question_agent")
 
@@ -49,12 +50,13 @@ def generate_question(state: dict) -> dict:
         concept = decision.get("focus_concept") or history[-1]["question"]["concept"]
     else:
         concept = choose_next_concept(topic, history)
+    project = None if is_follow_up else choose_project(state, topic)
 
     avoid_note, rejected = "", 0
     for attempt in range(MAX_GENERATION_ATTEMPTS):
         docs = knowledge_tools.search_documentation(
             f"{topic['name']}: {concept}" if concept else topic["name"], topic=topic["name"])
-        user_prompt = _build_prompt(state, topic, concept, is_follow_up, docs, previous) + avoid_note
+        user_prompt = _build_prompt(state, topic, concept, is_follow_up, docs, previous, project) + avoid_note
         messages = [SystemMessage(content=QUESTION_SYSTEM_PROMPT), HumanMessage(content=user_prompt)]
         generated = llm_service.generate_structured(messages, GeneratedQuestion, agent_name="question_generator")
         embedding = question_tools.embed_question(generated.question)
@@ -89,11 +91,26 @@ def generate_question(state: dict) -> dict:
         "reference_context": knowledge_tools.format_documentation_context(docs) if docs else None,
         "embedding": embedding,  # for duplicate checks later in this interview and in future ones
         "duplicates_rejected": rejected,
+        "project": project["name"] if project else None,  # resume mode: the project the question is about
     }
 
 
+def choose_project(state: dict, topic: dict) -> dict | None:
+    """Resume mode: every other main question of a topic (1st, 3rd, ...) is about one of the
+    candidate's own projects that used the topic's technologies (rotating through them)."""
+    resume = state.get("resume")
+    if not resume:
+        return None
+    projects = resume_tools.projects_for_topic(resume["profile"], topic["name"])
+    asked = sum(1 for record in state.get("qa_history", [])
+                if record["question"]["topic"] == topic["name"] and not record["question"]["is_follow_up"])
+    if not projects or asked % 2 == 1:
+        return None
+    return projects[(asked // 2) % len(projects)]
+
+
 def _build_prompt(state: dict, topic: dict, concept: str | None, is_follow_up: bool, docs: list[dict],
-                  previous: list[dict]) -> str:
+                  previous: list[dict], project: dict | None = None) -> str:
     history = state.get("qa_history", [])
     asked = [item["text"] for item in previous]
     previous_questions = "\n".join(f"- {text}" for text in asked[: len(history) + MAX_PAST_QUESTIONS_IN_PROMPT]) or "(none yet)"
@@ -110,13 +127,17 @@ def _build_prompt(state: dict, topic: dict, concept: str | None, is_follow_up: b
             previous_questions=previous_questions,
             documentation=documentation,
         )
-    return MAIN_QUESTION_PROMPT.format(
+    prompt = MAIN_QUESTION_PROMPT.format(
         topic=topic["name"],
         concept=concept or f"any other important {topic['name']} concept not asked yet",
         difficulty=state["current_difficulty"],
         previous_questions=previous_questions,
         documentation=documentation,
     )
+    if project:
+        prompt += PROJECT_CONTEXT_PROMPT.format(name=project["name"], summary=project["summary"],
+                                                technologies=", ".join(project["technologies"]))
+    return prompt
 
 
 def choose_next_concept(topic: dict, history: list[dict], exclude: set[str] = frozenset()) -> str | None:

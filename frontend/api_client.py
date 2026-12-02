@@ -43,6 +43,17 @@ def start_interview(candidate_id: str, topics: list[str], difficulty: str, durat
     return _request("POST", "/interviews", json=body)
 
 
+def upload_resume(candidate_id: str, pdf_bytes: bytes, filename: str, job_description: str = "") -> dict:
+    return _request("POST", "/resumes", files={"file": (filename, pdf_bytes, "application/pdf")},
+                    data={"candidate_id": candidate_id, "job_description": job_description})
+
+
+def start_resume_interview(candidate_id: str, resume_id: str, duration_minutes: int) -> dict:
+    body = {"candidate_id": candidate_id, "mode": "resume", "resume_id": resume_id,
+            "duration_minutes": duration_minutes}
+    return _request("POST", "/interviews", json=body)
+
+
 def get_interview(thread_id: str) -> dict:
     return _request("GET", f"/interviews/{thread_id}")
 
