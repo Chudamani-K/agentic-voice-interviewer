@@ -1,0 +1,45 @@
+"""FastAPI application.
+
+Run:  uvicorn backend.main:app --reload   (from the project root)
+
+Heavy objects (DB pool, checkpointer, compiled graph) are created ONCE at
+startup and shared by all requests through app.state.
+"""
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from backend.api import interview_routes
+from backend.config import get_settings
+from backend.database.connection import create_pool, ensure_database_exists
+from backend.graph.checkpointer import create_checkpointer
+from backend.graph.workflow import build_graph
+from backend.services import llm_service
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # httpx logs every request URL at INFO; keep our own log lines readable.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+    ensure_database_exists(settings)
+    pool = create_pool(settings)
+    app.state.graph = build_graph(create_checkpointer(pool))
+    llm_service.get_providers()  # build providers now and log any missing keys
+    try:
+        yield
+    finally:
+        pool.close()
+
+
+app = FastAPI(title="AI Voice Interviewer", lifespan=lifespan)
+app.include_router(interview_routes.router)
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}

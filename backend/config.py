@@ -1,0 +1,77 @@
+"""Application settings, loaded once from environment variables / the .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from psycopg.conninfo import make_conninfo
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# Technical domains supported initially (spec section 4).
+# Adding a domain later means adding it here and to the knowledge base (Phase 2).
+AVAILABLE_TOPICS = [
+    "Python",
+    "Machine Learning",
+    "RAG",
+    "LangChain and LangGraph",
+    "FastAPI",
+]
+
+DIFFICULTY_LEVELS = ["easy", "medium", "hard"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+
+    # LLM providers, in priority order
+    primary_llm: str = "gemini"
+    fallback_llm_1: str = "groq"
+    fallback_llm_2: str = "cohere"
+
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+    cohere_api_key: str = ""
+
+    gemini_model: str = "gemini-3.5-flash-lite"
+    groq_model: str = "openai/gpt-oss-120b"
+    cohere_model: str = "command-a-03-2025"
+
+    llm_timeout_seconds: float = 30
+    llm_max_retries_per_provider: int = 1
+    llm_retry_backoff_seconds: float = 2
+
+    # PostgreSQL (checkpointer now, long-term memory from Phase 5)
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_user: str = "postgres"
+    postgres_password: str = ""
+    postgres_db: str = "voice_interviewer"
+
+    # Interview rules used by the Manager agent
+    follow_up_threshold: float = 5.0  # overall score below this may trigger a follow-up
+    increase_difficulty_threshold: float = 8.0  # overall score at or above this raises difficulty
+    max_follow_ups_per_question: int = 1
+    max_extra_follow_ups_per_interview: int = 3  # follow-ups allowed on top of the planned questions
+
+    backend_url: str = "http://localhost:8000"
+    log_level: str = "INFO"
+
+    @property
+    def provider_order(self) -> list[str]:
+        return [self.primary_llm, self.fallback_llm_1, self.fallback_llm_2]
+
+    def postgres_conninfo(self, database: str | None = None) -> str:
+        # make_conninfo quotes values safely (passwords may contain spaces or symbols)
+        return make_conninfo(
+            host=self.postgres_host,
+            port=self.postgres_port,
+            user=self.postgres_user,
+            password=self.postgres_password,
+            dbname=database or self.postgres_db,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,55 @@
+"""Small wrapper around the FastAPI backend so pages don't repeat HTTP code."""
+
+import os
+
+import requests
+
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+TIMEOUT_SECONDS = 180  # an answer triggers evaluation + next question (several LLM calls)
+
+
+class BackendError(Exception):
+    pass
+
+
+def _request(method: str, path: str, **kwargs) -> dict:
+    try:
+        response = requests.request(method, f"{BACKEND_URL}{path}", timeout=TIMEOUT_SECONDS, **kwargs)
+    except requests.RequestException as error:
+        raise BackendError(f"Cannot reach the backend at {BACKEND_URL}. Is it running?") from error
+    if response.status_code >= 400:
+        try:
+            detail = response.json().get("detail", response.text)
+        except ValueError:
+            detail = response.text
+        raise BackendError(f"{response.status_code}: {detail}")
+    return response.json()
+
+
+def health() -> bool:
+    try:
+        return _request("GET", "/health").get("status") == "ok"
+    except BackendError:
+        return False
+
+
+def get_options() -> dict:
+    return _request("GET", "/interviews/options")
+
+
+def start_interview(candidate_id: str, topics: list[str], difficulty: str, duration_minutes: int) -> dict:
+    body = {"candidate_id": candidate_id, "mode": "topic", "topics": topics,
+            "difficulty": difficulty, "duration_minutes": duration_minutes}
+    return _request("POST", "/interviews", json=body)
+
+
+def get_interview(thread_id: str) -> dict:
+    return _request("GET", f"/interviews/{thread_id}")
+
+
+def submit_text_answer(thread_id: str, question_id: str, answer: str) -> dict:
+    return _request("POST", f"/interviews/{thread_id}/answers/text", json={"question_id": question_id, "answer": answer})
+
+
+def retry(thread_id: str) -> dict:
+    return _request("POST", f"/interviews/{thread_id}/retry")

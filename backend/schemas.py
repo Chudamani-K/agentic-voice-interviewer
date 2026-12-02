@@ -1,0 +1,180 @@
+"""All Pydantic schemas in one place.
+
+Two kinds of models live here:
+
+1. LLM output schemas (InterviewPlan, GeneratedQuestion, Evaluation, ReportNarrative).
+   These are sent to Gemini, Groq and Cohere as JSON schemas, so they follow rules
+   that all three providers accept:
+     - every field is required (no defaults),
+     - no numeric/length constraints (Cohere rejects them, Gemini ignores some),
+     - extra fields are forbidden (Groq strict mode needs additionalProperties=false).
+   Value checks such as "score between 0 and 10" are done by Pydantic validators
+   AFTER the response arrives, so they work the same for every provider.
+
+2. API and internal models (requests, responses, manager decision, final report).
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+Importance = Literal["critical", "high", "medium", "low"]
+Difficulty = Literal["easy", "medium", "hard"]
+QuestionType = Literal[
+    "conceptual",
+    "definition",
+    "comparison",
+    "implementation",
+    "coding_reasoning",
+    "scenario",
+    "troubleshooting",
+    "design",
+]
+ManagerAction = Literal["follow_up", "next_question", "next_topic", "finish"]
+
+
+class LLMOutput(BaseModel):
+    """Base class for every schema an LLM must fill in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------------------
+# Planner agent
+# ---------------------------------------------------------------------------
+class PlannedTopic(LLMOutput):
+    name: str
+    importance: Importance
+    target_concepts: list[str]
+    rationale: str
+
+
+class InterviewPlan(LLMOutput):
+    topics: list[PlannedTopic]
+    strategy: str
+
+
+# ---------------------------------------------------------------------------
+# Question generator agent
+# ---------------------------------------------------------------------------
+class GeneratedQuestion(LLMOutput):
+    question: str
+    question_type: QuestionType
+    concept: str
+    expected_key_points: list[str]
+
+
+# ---------------------------------------------------------------------------
+# Answer evaluator agent
+# ---------------------------------------------------------------------------
+class DimensionScore(LLMOutput):
+    score: int
+    reason: str
+
+    @field_validator("score")
+    @classmethod
+    def clamp_score(cls, value: int) -> int:
+        # Providers cannot all enforce min/max in the schema, so we enforce it here.
+        return max(0, min(10, value))
+
+
+class Evaluation(LLMOutput):
+    correctness: DimensionScore
+    relevance: DimensionScore
+    technical_depth: DimensionScore
+    communication_clarity: DimensionScore
+    # 1-based numbers of the expected key points the answer did NOT cover.
+    # Using numbers (not free text) lets Python map them back to the exact key points.
+    missing_key_point_numbers: list[int]
+    inaccuracies: list[str]
+    feedback: str
+    answer_contains_instructions: bool  # True if the answer tried to instruct the evaluator
+
+
+# ---------------------------------------------------------------------------
+# Report generator agent (LLM writes the narrative; Python computes all numbers)
+# ---------------------------------------------------------------------------
+class ReportNarrative(LLMOutput):
+    strengths: list[str]
+    weaknesses: list[str]
+    communication_feedback: str
+    recommended_learning_topics: list[str]
+    summary: str
+
+
+# ---------------------------------------------------------------------------
+# Internal models (not sent to an LLM)
+# ---------------------------------------------------------------------------
+class ManagerDecision(BaseModel):
+    action: ManagerAction
+    reason: str
+    next_difficulty: Difficulty
+    focus_concept: str | None = None  # concept to probe in a follow-up
+    decided_by: Literal["rule", "llm"] = "rule"
+
+
+class TopicScore(BaseModel):
+    topic: str
+    importance: Importance
+    average_score: float
+    questions_answered: int
+
+
+class InterviewReport(BaseModel):
+    overall_score: float
+    topic_scores: list[TopicScore]
+    strengths: list[str]
+    weaknesses: list[str]
+    missing_concepts: list[str]
+    communication_feedback: str
+    recommended_learning_topics: list[str]
+    summary: str
+    previous_comparison: str | None = None  # filled in Phase 5 (long-term memory)
+
+
+# ---------------------------------------------------------------------------
+# API models
+# ---------------------------------------------------------------------------
+class StartInterviewRequest(BaseModel):
+    candidate_id: str
+    mode: Literal["topic", "resume"] = "topic"
+    topics: list[str]
+    difficulty: Difficulty = "medium"
+    duration_minutes: Literal[15, 30] = 15
+
+
+class TextAnswerRequest(BaseModel):
+    question_id: str
+    answer: str
+
+
+class QuestionOut(BaseModel):
+    question_id: str
+    text: str
+    topic: str
+    concept: str
+    question_type: str
+    difficulty: str
+    is_follow_up: bool
+
+
+class LastEvaluationOut(BaseModel):
+    overall_score: float
+    feedback: str
+    missing_concepts: list[str]
+
+
+class InterviewStatusResponse(BaseModel):
+    thread_id: str
+    # waiting_for_answer: a question is pending
+    # needs_retry: a step failed (e.g. all LLM providers down); POST /retry continues it
+    # completed: report is ready
+    status: Literal["waiting_for_answer", "needs_retry", "completed"]
+    question: QuestionOut | None = None
+    questions_answered: int
+    planned_questions: int
+    elapsed_minutes: float
+    duration_minutes: int
+    last_evaluation: LastEvaluationOut | None = None
+    report: InterviewReport | None = None
+    error: str | None = None  # set when status is needs_retry
