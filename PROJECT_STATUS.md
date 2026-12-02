@@ -121,6 +121,38 @@ Findings:
 - **Microphone:** `st.audio_input` renders; recording itself needs a real microphone and browser permission, so
   the user should try it on the POC page. Whisper decodes its WAV output (tested with generated WAV).
 
+### Phase 1b UI redesign (requested after the user tested the first POC)
+
+The voice POC is now a one-screen "AI video interview" (`streamlit run spikes/voice_poc.py --server.port 8502`):
+- **Layout:** top bar (progress, timer, Whisper base/small selector) / large interviewer tile + question and
+  answer panel / control dock with a large push-to-talk microphone. Fills the browser window; no page scrolling.
+- **Avatar "Ava":** new SVG character with idle (blink, breathing, sway), speaking (glow, brows, lip sync),
+  listening (head nod, green halo) and thinking (eyes up, thinking bubble) states.
+- **Lip sync:** a Web Audio analyser measures the Edge TTS audio volume each frame and opens the mouth to match;
+  play/pause/ended events switch the speaking state. CSS mouth animation is the fallback.
+- **Push-to-talk:** click to start, click to stop (auto-stop at 3 min); pulsing red button, live waveform, timer.
+- **Statuses:** Recording → Processing → Transcribed stepper, status line, avatar state chip.
+- **Transcript:** "Whisper heard" box (editable to fix recognition mistakes) with time and model, Re-record / Submit.
+- **Typed fallback:** "Type instead" at any time; opens automatically if microphone access fails.
+
+How it works: `frontend/components/interview_stage/` (index.html, stage.css, stage.js) is a Streamlit custom
+component in plain HTML/CSS/JS (no React, no npm build, no new Python packages). It talks to Streamlit with the
+same postMessage protocol the official component library uses, so it is two-way: Python sends the question,
+TTS audio and transcription result; the browser sends back the recording (base64) and the submitted answer.
+`frontend/components/avatar.py` is the Python wrapper. The iframe stays mounted across reruns, and each browser
+event is handled once (event ids).
+
+Verified in the app's Chromium browser pane at 1366×768:
+- Start → question audio plays, avatar speaking, mouth opening changes with the audio, closes on pause/end.
+- Recording via a simulated microphone (the pane has no real mic): recording state and timer, then
+  Processing, then Whisper `base` transcribed the 5 s WebM/Opus recording in 1.0 s and the transcript appeared.
+- Submit → next question autoplays; typed answers; demo completion and restart; microphone permission denied
+  → error message and typed fallback opens.
+- Not verifiable in the pane: real microphone capture and the waveform animation (the pane was hidden, which
+  throttles animation frames; the waveform's analyser itself was checked and receives audio). **User to test
+  in their own browser.**
+- `pytest`: 59 passed. Phase 1 page (port 8501) unchanged.
+
 ## Next
 
-Phase 2 (RAG): list files and confirm before starting.
+Phase 2 (RAG): list files and confirm before starting (after the user approves the new UI).

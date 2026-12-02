@@ -1,0 +1,204 @@
+<!doctype html>
+<!--
+  Interview stage component (plain HTML/CSS/JS, no build step).
+  Layout: top bar / [ interviewer video tile | question + answer panel ] / control dock.
+  Behaviour lives in stage.js, styles in stage.css.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="stage.css" />
+</head>
+<body>
+<div id="app" class="phase-waiting">
+
+  <!-- ===================== Top bar ===================== -->
+  <header class="topbar">
+    <div class="brand"><span class="live-dot"></span><span id="title">AI Technical Interview</span></div>
+    <div class="topbar-right">
+      <span class="chip" id="progress">Question 1</span>
+      <span class="chip" id="timer">00:00</span>
+      <label class="chip model-select" title="Speech recognition model (runs locally)">
+        Whisper
+        <select id="model">
+          <option value="base">base · fast</option>
+          <option value="small">small · accurate</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <!-- ===================== Main area ===================== -->
+  <main class="main">
+
+    <!-- Interviewer "video" tile -->
+    <section class="tile" id="tile">
+      <div class="state-chip" id="stateChip"><span class="state-dot"></span><span id="stateText">Waiting</span></div>
+
+      <div class="avatar-wrap">
+        <div class="halo"></div>
+        <svg id="avatar" viewBox="0 0 400 440" role="img" aria-label="AI interviewer avatar">
+          <defs>
+            <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F7D3B5"/><stop offset="1" stop-color="#E9B48F"/>
+            </linearGradient>
+            <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#3B2520"/><stop offset="1" stop-color="#1F1311"/>
+            </linearGradient>
+            <linearGradient id="blazer" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#4F46E5"/><stop offset="1" stop-color="#312E81"/>
+            </linearGradient>
+            <radialGradient id="cheek" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#F08A8A" stop-opacity="0.45"/><stop offset="1" stop-color="#F08A8A" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <!-- body -->
+          <g class="body">
+            <path d="M70 440 C70 360 120 330 200 326 C280 330 330 360 330 440 Z" fill="url(#blazer)"/>
+            <path d="M168 330 L200 392 L232 330 Z" fill="#F8FAFC"/>
+            <path d="M168 330 L150 352 L190 420 L200 392 Z" fill="#3730A3"/>
+            <path d="M232 330 L250 352 L210 420 L200 392 Z" fill="#3730A3"/>
+            <circle cx="200" cy="405" r="3" fill="#C7D2FE"/>
+          </g>
+
+          <g class="head">
+            <!-- back hair -->
+            <path d="M108 190 C100 110 150 62 205 62 C262 62 304 108 296 190 C300 250 292 300 270 318
+                     L130 318 C108 300 100 250 108 190 Z" fill="url(#hair)"/>
+            <!-- neck -->
+            <path d="M176 286 L176 334 C186 342 214 342 224 334 L224 286 Z" fill="#E3A982"/>
+            <!-- ears -->
+            <ellipse cx="128" cy="206" rx="13" ry="20" fill="#EDB993"/>
+            <ellipse cx="272" cy="206" rx="13" ry="20" fill="#EDB993"/>
+            <circle cx="128" cy="230" r="4" fill="#FBBF24"/>
+            <circle cx="272" cy="230" r="4" fill="#FBBF24"/>
+            <!-- face -->
+            <path d="M132 180 C132 120 166 96 200 96 C234 96 268 120 268 180 C268 250 238 296 200 298
+                     C162 296 132 250 132 180 Z" fill="url(#skin)"/>
+            <!-- cheeks -->
+            <ellipse cx="160" cy="236" rx="20" ry="13" fill="url(#cheek)"/>
+            <ellipse cx="240" cy="236" rx="20" ry="13" fill="url(#cheek)"/>
+            <!-- brows -->
+            <g class="brows">
+              <path d="M150 168 Q166 158 184 165" stroke="#2A1A16" stroke-width="5" stroke-linecap="round" fill="none"/>
+              <path d="M216 165 Q234 158 250 168" stroke="#2A1A16" stroke-width="5" stroke-linecap="round" fill="none"/>
+            </g>
+            <!-- eyes -->
+            <g class="eyes">
+              <g class="eye">
+                <ellipse cx="167" cy="193" rx="13" ry="10" fill="#FFFFFF"/>
+                <g class="pupil"><circle cx="167" cy="194" r="7" fill="#5B3A29"/><circle cx="167" cy="194" r="3.6" fill="#140D0A"/>
+                  <circle cx="170" cy="191" r="2" fill="#FFFFFF"/></g>
+                <path d="M153 190 Q167 178 181 190" stroke="#2A1A16" stroke-width="3" fill="none" stroke-linecap="round"/>
+              </g>
+              <g class="eye">
+                <ellipse cx="233" cy="193" rx="13" ry="10" fill="#FFFFFF"/>
+                <g class="pupil"><circle cx="233" cy="194" r="7" fill="#5B3A29"/><circle cx="233" cy="194" r="3.6" fill="#140D0A"/>
+                  <circle cx="236" cy="191" r="2" fill="#FFFFFF"/></g>
+                <path d="M219 190 Q233 178 247 190" stroke="#2A1A16" stroke-width="3" fill="none" stroke-linecap="round"/>
+              </g>
+            </g>
+            <!-- nose -->
+            <path d="M201 206 Q199 216 198 222" stroke="#D9A07D" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.7"/>
+            <path d="M193 226 Q200 231 207 226" stroke="#C98B66" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <!-- mouth: the dark opening is resized by stage.js to follow the voice volume -->
+            <g class="mouth">
+              <ellipse id="mouthOpen" cx="200" cy="258" rx="17" ry="1.5" fill="#5B1A2B"/>
+              <ellipse id="tongue" cx="200" cy="262" rx="9" ry="0" fill="#E06F7F"/>
+              <path id="upperLip" d="M180 256 Q200 250 220 256" stroke="#C0566A" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <path id="lowerLip" d="M182 259 Q200 272 218 259" stroke="#C0566A" stroke-width="4" fill="none" stroke-linecap="round"/>
+            </g>
+            <!-- front hair / fringe -->
+            <path d="M130 172 C128 112 170 84 208 86 C250 88 276 120 270 176 C254 140 228 122 196 120
+                     C170 122 150 140 130 172 Z" fill="url(#hair)"/>
+            <path d="M196 92 C186 112 170 128 146 140" stroke="#4A2F28" stroke-width="3" fill="none" opacity="0.6"/>
+          </g>
+        </svg>
+        <div class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="nametag"><strong>Ava</strong><span>AI Interviewer</span></div>
+
+      <!-- shown until the candidate clicks (browsers require a click before playing audio) -->
+      <div class="start-overlay" id="startOverlay">
+        <div class="start-card">
+          <h2>Ready when you are</h2>
+          <p>Ava will read each question aloud. Answer by voice with the microphone, or type if you prefer.</p>
+          <button class="btn primary big" id="startBtn">Start interview</button>
+          <small>Your browser will ask for microphone access when you first record.</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Question + answer panel -->
+    <section class="panel">
+      <div class="question-card">
+        <div class="label">Question <span id="questionMeta"></span></div>
+        <p id="questionText">Loading question…</p>
+        <button class="link" id="replayBtn" title="Hear the question again">↻ Replay question</button>
+      </div>
+
+      <div class="answer-card">
+        <div class="steps">
+          <div class="step" data-step="recording"><span>1</span>Recording</div>
+          <div class="step" data-step="processing"><span>2</span>Processing</div>
+          <div class="step" data-step="transcribed"><span>3</span>Transcribed</div>
+        </div>
+
+        <div class="answer-body">
+          <p class="hint" id="answerHint">Press the microphone and answer out loud. Press it again when you are done.</p>
+          <p class="rec-msg"><span class="rec-dot"></span>Listening… answer out loud, then press the microphone again to stop.</p>
+          <p class="done-msg">All questions answered. Press “Restart demo” to try again.</p>
+
+          <div class="processing" id="processingBox"><div class="spinner"></div><span id="processingText">Transcribing…</span></div>
+
+          <div class="transcript-box" id="transcriptBox">
+            <div class="label">Whisper heard <span id="transcriptMeta"></span></div>
+            <textarea id="transcript" rows="5" spellcheck="true"></textarea>
+            <small>You can fix recognition mistakes before submitting.</small>
+          </div>
+
+          <div class="typed-box" id="typedBox">
+            <div class="label">Type your answer</div>
+            <textarea id="typedAnswer" rows="6" placeholder="Explain your answer as you would say it in an interview…"></textarea>
+          </div>
+
+          <div class="error-box" id="errorBox"></div>
+        </div>
+
+        <div class="answer-actions">
+          <button class="btn ghost" id="rerecordBtn">Re-record</button>
+          <button class="btn primary" id="submitBtn">Submit answer</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== Control dock ===================== -->
+  <footer class="dock">
+    <div class="dock-side">
+      <span class="status-text" id="statusText">Waiting to start</span>
+    </div>
+    <div class="dock-center">
+      <canvas id="wave" width="240" height="56"></canvas>
+      <button class="mic" id="micBtn" aria-label="Start recording" title="Click to start, click again to stop">
+        <span class="mic-ring"></span><span class="mic-ring r2"></span>
+        <svg viewBox="0 0 24 24" class="mic-icon" aria-hidden="true">
+          <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+        </svg>
+        <span class="stop-icon" aria-hidden="true"></span>
+      </button>
+      <span class="rec-timer" id="recTimer">00:00</span>
+    </div>
+    <div class="dock-side right">
+      <button class="btn ghost" id="typeBtn">⌨ Type instead</button>
+      <button class="btn primary" id="restartBtn">Restart demo</button>
+    </div>
+  </footer>
+</div>
+
+<audio id="tts" preload="auto"></audio>
+<script src="stage.js"></script>
+</body>
+</html>
