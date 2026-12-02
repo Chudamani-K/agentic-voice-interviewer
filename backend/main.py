@@ -11,9 +11,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend.api import interview_routes
+from backend.api import interview_routes, report_routes
 from backend.config import get_settings
-from backend.database.connection import create_pool, ensure_database_exists
+from backend.database.connection import create_pool, create_schema, ensure_database_exists, set_pool
 from backend.graph.checkpointer import create_checkpointer
 from backend.graph.workflow import build_graph
 from backend.services import llm_service
@@ -29,6 +29,8 @@ async def lifespan(app: FastAPI):
 
     ensure_database_exists(settings)
     pool = create_pool(settings)
+    set_pool(pool)  # shared by the checkpointer and the long-term memory repository
+    create_schema(pool)  # long-term memory tables
     app.state.graph = build_graph(create_checkpointer(pool))
     llm_service.get_providers()  # build providers now and log any missing keys
     knowledge_tools.search_documentation("warm-up", k=1)  # load the embedding model before the first interview
@@ -40,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Voice Interviewer", lifespan=lifespan)
 app.include_router(interview_routes.router)
+app.include_router(report_routes.router)
 
 
 @app.get("/health")

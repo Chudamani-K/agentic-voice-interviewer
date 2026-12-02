@@ -11,7 +11,8 @@ Write:
 - communication_feedback: 1-3 sentences on how clearly and logically they explained
   ideas. Ignore grammar and transcription errors.
 - recommended_learning_topics: 3-6 concrete topics to study next, most important first.
-- summary: 2-3 sentences summarising overall performance.
+- summary: 2-3 sentences summarising overall performance. If a change since the previous
+  interview is given, mention the most notable improvement or decline (use the numbers given).
 Be honest, specific and encouraging. Return only the requested JSON."""
 
 REPORT_USER_PROMPT = """Overall score: {overall_score}/10
@@ -21,6 +22,9 @@ Topic scores:
 
 Missing key points found during the interview:
 {missing_concepts}
+
+Change since the previous interview (topic: previous -> now):
+{comparison}
 
 Interview record:
 {record}

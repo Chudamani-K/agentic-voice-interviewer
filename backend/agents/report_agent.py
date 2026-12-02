@@ -1,13 +1,15 @@
 """Agent 5: Report Generator.
 
-Responsibilities (Phase 1):
+Responsibilities:
 - Python computes all numbers: per-topic scores and the importance-weighted
   overall score, and collects every missing key point from the evaluations.
 - The LLM writes the narrative (strengths, weaknesses, communication feedback,
   learning recommendations) from those numbers and the interview record, so it
   cannot invent or change scores.
 
-Phase 5 adds comparison with the candidate's previous interviews (PostgreSQL).
+- Compare topic scores with the candidate's previous interview (long-term memory,
+  computed in Python) and let the narrative mention the progress.
+The report is then saved to PostgreSQL by the graph node.
 """
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -15,16 +17,23 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from backend.prompts.report_prompts import REPORT_SYSTEM_PROMPT, REPORT_USER_PROMPT
 from backend.schemas import InterviewReport, ReportNarrative
 from backend.services import llm_service
+from backend.tools import memory_tools
 from backend.tools.evaluation_tools import overall_interview_score, topic_scores
 
 MAX_ANSWER_CHARS_IN_PROMPT = 600  # keeps the prompt small for free-tier token limits
 
 
-def generate_report(qa_history: list[dict], plan: dict) -> dict:
-    """Build the final report. Returns it as a dict for graph state."""
+def generate_report(qa_history: list[dict], plan: dict, history: dict | None = None) -> dict:
+    """Build the final report. Returns it as a dict for graph state.
+
+    history: the candidate's long-term memory loaded at the start of the interview.
+    """
+    history = history or {}
     per_topic = topic_scores(qa_history, plan["topics"])
     overall = overall_interview_score(per_topic)
     missing = _unique_missing_concepts(qa_history)
+    changes = memory_tools.compare_with_previous(per_topic, history.get("topic_scores", {}))
+    comparison = memory_tools.describe_changes(changes)
 
     if not qa_history:
         # Nothing to analyse (e.g. time ran out before any answer): no LLM call needed.
@@ -44,6 +53,7 @@ def generate_report(qa_history: list[dict], plan: dict) -> dict:
                         for item in per_topic
                     ),
                     missing_concepts="\n".join(f"- {point}" for point in missing) or "(none)",
+                    comparison=comparison or "No previous interview on these topics.",
                     record=_format_record(qa_history),
                 )
             ),
@@ -54,6 +64,8 @@ def generate_report(qa_history: list[dict], plan: dict) -> dict:
         overall_score=overall,
         topic_scores=per_topic,
         missing_concepts=missing,
+        previous_comparison=comparison,
+        score_changes=changes,
         **narrative.model_dump(),
     )
     return report.model_dump()

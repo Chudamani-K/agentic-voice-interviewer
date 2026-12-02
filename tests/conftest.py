@@ -13,7 +13,7 @@ os.environ["LLM_RETRY_BACKOFF_SECONDS"] = "0"
 import pytest  # noqa: E402
 
 from backend.config import get_settings  # noqa: E402
-from backend.database.connection import create_pool, ensure_database_exists  # noqa: E402
+from backend.database.connection import create_pool, create_schema, ensure_database_exists, set_pool  # noqa: E402
 from backend.graph.checkpointer import create_checkpointer  # noqa: E402
 from backend.graph.workflow import build_graph  # noqa: E402
 from backend.schemas import (  # noqa: E402
@@ -114,11 +114,31 @@ def no_documentation_search(monkeypatch, request):
     monkeypatch.setattr(knowledge_tools, "search_documentation", lambda *args, **kwargs: [])
 
 
+@pytest.fixture(autouse=True)
+def simple_question_embeddings(monkeypatch, request):
+    """Most tests use FakeLLM questions ("Test question number N?") that look alike, so the
+    real duplicate detector would reject them. Use a cheap unique vector per text instead;
+    duplicate-detection tests opt out and use the real embedding model."""
+    if "uses_real_embeddings" in request.keywords:
+        return
+    from backend.tools import question_tools
+
+    def fake_embedding(text: str) -> list[float]:
+        vector = [0.0] * 8
+        vector[hash(text) % 8] = 1.0
+        return vector
+
+    monkeypatch.setattr(question_tools, "embed_question", fake_embedding)
+    monkeypatch.setattr(question_tools, "find_duplicate", lambda *args, **kwargs: None)
+
+
 @pytest.fixture(scope="session")
 def db_pool():
     settings = get_settings()
     ensure_database_exists(settings)
     pool = create_pool(settings)
+    set_pool(pool)
+    create_schema(pool)
     yield pool
     pool.close()
 

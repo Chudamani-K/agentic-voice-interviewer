@@ -9,7 +9,7 @@ Last updated: 2 December 2026
 | 2. RAG | **Complete** (tested, see below) |
 | 3. Answer Evaluator (dataset + metrics) | **Complete** (measured, see below) |
 | 4. Interview Manager (hybrid LLM path) | **Complete** (tested, see below) |
-| 5. Long-term memory (PostgreSQL) | Not started |
+| 5. Long-term memory (PostgreSQL) | **Complete** (tested, see below) |
 | 6. Resume + topic modes | Not started (topic mode exists since Phase 1) |
 | 7. Voice | Not started |
 | 8. Avatar + UI | Not started |
@@ -320,6 +320,56 @@ Known issues:
 - A follow-up's "concept" is the missed key point sentence, which can be long (cosmetic; shown in reports).
 - The 60%-of-average-turn rule needs 2+ answers before it can estimate turn length.
 
+---
+
+## Phase 5: Long-term memory (complete)
+
+**Two memories, two responsibilities** (same PostgreSQL database, same connection pool):
+- *Short-term* = LangGraph `PostgresSaver` checkpoint tables: the full state of an interview **in progress**, keyed by
+  `thread_id`; needed for interrupt/resume and restarts.
+- *Long-term* = 5 plain-SQL tables (`backend/database/models.py`): `candidates`, `interviews` (= thread_id, report
+  JSONB), `questions` (text + bge-small embedding as `REAL[]`), `evaluations`, `topic_scores`; keyed by
+  `candidate_id`; facts that outlive an interview. All writes are idempotent (`ON CONFLICT`) because graph nodes can
+  re-run. Memory never blocks an interview: DB errors are logged and an empty history is used.
+
+**Graph:** `prepare_topic_context → load_candidate_history → planner → …`. `present_question` saves each question
+with its embedding, `evaluator` saves each evaluation, `report` saves the report and topic scores.
+
+**Personalisation (Planner):** the LLM sees past topic scores and weak/strong concepts; Python then re-tests weak
+concepts first (concept average < 5 over past *main* questions) and raises a topic to at least "high" importance if
+it scored < 5 last time.
+
+**Semantic duplicate detection (Question Generator):** each new question is embedded with the same bge-small model and
+compared (cosine) with questions from this interview and the candidate's past interviews on the topic (from
+Postgres, no extra vector DB). Duplicate = similarity ≥ 0.93, or ≥ 0.90 when it tests the same concept. On a duplicate
+it regenerates once with an "avoid this question" note, then switches to a different concept (max 3 LLM calls).
+Up to 10 past-interview questions are also listed in the prompt so most repeats are avoided up front.
+Thresholds were calibrated on 8 sample pairs: paraphrases 0.94-0.95 (one looser paraphrase 0.74), related
+questions on different sub-concepts 0.69-0.90.
+
+**Report:** per-topic change vs the last interview that covered the topic, computed in Python
+(`previous_comparison` "RAG 0.6 -> 3.8 (+3.2)" and `score_changes`); the LLM summary mentions it.
+
+**API:** `GET /candidates/{id}/interviews` (history), `GET /candidates/{id}/progress` (topic score trend, weak and
+strong concepts).
+
+Tests: `tests/test_memory.py` (14 tests: empty history, weak/strong concepts excluding follow-ups, latest score wins,
+idempotent writes, DB-down fallback, comparison, planner personalisation + prompt, real-embedding paraphrase vs
+related question, regeneration with avoid note, concept switch after 2 duplicates, past questions loaded, two-interview
+end-to-end, history API). Full suite: **110 passed**.
+
+Live check (real LLMs, same candidate, RAG, 15 min each):
+- Interview 1 (vague answers): 0.6/10; weak concepts stored (Retrieval, Reranking, Hybrid search…).
+- Interview 2 (decent answers): started with **Retrieval** (a weak concept), asked different angles (e.g. chunk
+  *overlap* instead of chunk *size*), **2 near-duplicate drafts rejected** (similarity 0.906 and 0.919, same concept)
+  and regenerated; report: "RAG 0.6 -> 3.8 (+3.2)" and the summary mentions the improvement.
+- History and progress endpoints returned both interviews and the weak concepts.
+
+Known issues:
+- Weak concepts use the concept *label*; follow-up questions (labelled with a missed key point) are excluded from
+  concept statistics.
+- The thresholds were calibrated on a small set of pairs; a looser paraphrase (0.74) would not be caught.
+
 ## Next
 
-Phase 5 (Long-term memory in PostgreSQL, semantic duplicate detection, performance comparison): list files and confirm before starting.
+Phase 6 (Resume-based interviews: PDF parsing, optional job description, resume-based planning): list files and confirm before starting.

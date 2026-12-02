@@ -144,7 +144,8 @@ class InterviewReport(BaseModel):
     communication_feedback: str
     recommended_learning_topics: list[str]
     summary: str
-    previous_comparison: str | None = None  # filled in Phase 5 (long-term memory)
+    previous_comparison: str | None = None  # e.g. "RAG 4.2 -> 6.8 (+2.6)"; None for a first interview
+    score_changes: list[dict] = []  # [{"topic", "previous", "current", "change"}]
 
 
 class DocumentSection(BaseModel):

@@ -9,8 +9,10 @@ The split is deliberate: judging what matters is a reasoning task (LLM),
 dividing N questions fairly is arithmetic (Python, deterministic and testable).
 
 Since Phase 2 the planner sees the YAML concept catalogue for each topic.
-Later phases add: resume/JD analysis (Phase 6), candidate history and weak
-concepts (Phase 5).
+Since Phase 5 it uses the candidate's long-term memory: the LLM sees past scores
+and weak concepts, and Python re-tests weak concepts first and raises the
+importance of topics scored below 5 last time.
+Phase 6 adds resume/JD analysis.
 """
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -28,9 +30,13 @@ QUESTION_BUDGET = {15: 7, 30: 12}
 IMPORTANCE_WEIGHTS = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 
 
-def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: int) -> dict:
-    """Build the interview plan. Returns a plain dict to store in graph state."""
+def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: int, history: dict | None = None) -> dict:
+    """Build the interview plan. Returns a plain dict to store in graph state.
+
+    history: the candidate's long-term memory (memory_tools.retrieve_candidate_history).
+    """
     total_questions = QUESTION_BUDGET[duration_minutes]
+    history = history or {}
 
     messages = [
         SystemMessage(content=PLANNER_SYSTEM_PROMPT),
@@ -44,12 +50,14 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
                     f"- {topic}: {', '.join(knowledge_tools.get_topic_concepts(topic)) or '(none)'}"
                     for topic in selected_topics
                 ),
+                history=format_history(history),
             )
         ),
     ]
     llm_plan = llm_service.generate_structured(messages, InterviewPlan, agent_name="planner")
 
     topics = align_topics_with_selection(llm_plan.topics, selected_topics)
+    topics = apply_history(topics, history)
     quotas = allocate_questions(topics, total_questions)
 
     return {
@@ -60,6 +68,38 @@ def create_plan(selected_topics: list[str], difficulty: str, duration_minutes: i
             for topic, quota in zip(topics, quotas)
         ],
     }
+
+
+def format_history(history: dict) -> str:
+    if not history.get("previous_interviews"):
+        return "No previous interviews (first interview for this candidate)."
+    lines = [f"{history['previous_interviews']} previous interview(s); last overall score {history['last_overall_score']}/10."]
+    for topic, score in history.get("topic_scores", {}).items():
+        lines.append(f"- {topic}: last score {score}/10")
+    for topic, concepts in history.get("weak_concepts", {}).items():
+        lines.append(f"- {topic} weak concepts: {', '.join(concepts)}")
+    for topic, concepts in history.get("strong_concepts", {}).items():
+        lines.append(f"- {topic} strong concepts: {', '.join(concepts)}")
+    return "\n".join(lines)
+
+
+def apply_history(topics: list[PlannedTopic], history: dict) -> list[PlannedTopic]:
+    """Personalise the plan with long-term memory (deterministic, so it always happens):
+
+    - previously weak concepts are re-tested first in their topic;
+    - a topic the candidate scored below 5 on last time gets at least "high" importance,
+      so it receives more questions.
+    """
+    weak = history.get("weak_concepts", {})
+    last_scores = history.get("topic_scores", {})
+    updated = []
+    for topic in topics:
+        concepts = list(dict.fromkeys(weak.get(topic.name, []) + topic.target_concepts))  # weak first, no duplicates
+        importance = topic.importance
+        if last_scores.get(topic.name, 10) < 5 and IMPORTANCE_WEIGHTS[importance] < IMPORTANCE_WEIGHTS["high"]:
+            importance = "high"
+        updated.append(topic.model_copy(update={"target_concepts": concepts, "importance": importance}))
+    return updated
 
 
 def align_topics_with_selection(planned: list[PlannedTopic], selected: list[str]) -> list[PlannedTopic]:

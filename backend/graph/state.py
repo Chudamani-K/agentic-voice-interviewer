@@ -18,6 +18,9 @@ class InterviewState(TypedDict, total=False):
     duration_minutes: int
     started_at: float  # unix time; used by the Manager for the time budget
 
+    # --- long-term memory loaded before planning (memory_tools.retrieve_candidate_history) ---
+    candidate_history: dict[str, Any]
+
     # --- Planner ---
     plan: dict[str, Any]  # {"topics": [...with question_quota...], "strategy": ..., "total_questions": n}
 

@@ -1,8 +1,7 @@
 """PostgreSQL connection handling.
 
-Phase 1 uses Postgres only for the LangGraph checkpointer (short-term memory).
-Long-term memory tables (models.py, repository.py) are added in Phase 5 and will
-reuse the same connection pool.
+One connection pool is shared by the LangGraph checkpointer (short-term memory)
+and the long-term memory repository (repository.py).
 """
 
 import logging
@@ -43,3 +42,29 @@ def create_pool(settings: Settings, database: str | None = None) -> ConnectionPo
     )
     pool.open(wait=True, timeout=10)
     return pool
+
+
+# The application's shared pool, set once at startup (main.py) or by the test fixtures.
+_pool: ConnectionPool | None = None
+
+
+def set_pool(pool: ConnectionPool) -> None:
+    global _pool
+    _pool = pool
+
+
+def get_pool() -> ConnectionPool:
+    if _pool is None:
+        raise RuntimeError("Database pool not initialised; call set_pool() at startup.")
+    return _pool
+
+
+def create_schema(pool: ConnectionPool) -> None:
+    """Create the long-term memory tables if they do not exist (safe to repeat)."""
+    from backend.database.models import SCHEMA_SQL
+
+    with pool.connection() as conn:
+        # psycopg sends one statement per execute (extended protocol), so run them one by one
+        for statement in SCHEMA_SQL.split(";"):
+            if statement.strip():
+                conn.execute(statement)

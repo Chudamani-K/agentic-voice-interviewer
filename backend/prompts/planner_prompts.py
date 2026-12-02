@@ -24,6 +24,10 @@ Selected topics: {topics}
 Requested difficulty: {difficulty}
 Interview duration: {duration} minutes (about {total_questions} main questions in total)
 
+Candidate history from previous interviews (give more attention to weak areas,
+less to areas already shown to be strong):
+{history}
+
 Concept catalogue for the selected topics (prefer these exact names for
 target_concepts; add other concepts only if clearly important):
 {catalogue}

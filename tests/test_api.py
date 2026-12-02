@@ -3,15 +3,17 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.database.connection import set_pool
 from backend.main import app
 
 ANSWER = "A decorator wraps a function to add behaviour without changing its code."
 
 
 @pytest.fixture
-def client(fake_llm):
+def client(fake_llm, db_pool):
     with TestClient(app) as test_client:  # runs the startup (lifespan) code
         yield test_client
+    set_pool(db_pool)  # the app closed its own pool on shutdown; restore the shared test pool
 
 
 def _start(client, **overrides):

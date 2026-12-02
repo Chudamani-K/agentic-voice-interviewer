@@ -11,9 +11,12 @@ Responsibilities:
   the documentation sources with the question.
 - Avoid repeating questions already asked in this interview.
 
-Phase 5 adds embedding-based duplicate detection across interviews.
+- Reject semantic duplicates of questions asked earlier in this interview or in the
+  candidate's past interviews (embedding similarity): regenerate with an "avoid" note,
+  then switch to a different concept (Phase 5).
 """
 
+import logging
 import uuid
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -25,46 +28,50 @@ from backend.prompts.question_prompts import (
 )
 from backend.schemas import GeneratedQuestion
 from backend.services import llm_service
-from backend.tools import knowledge_tools
+from backend.tools import knowledge_tools, question_tools
+
+logger = logging.getLogger("question_agent")
+
+
+MAX_GENERATION_ATTEMPTS = 3  # 1st try, retry with "avoid" note, then switch concept
+MAX_PAST_QUESTIONS_IN_PROMPT = 10
 
 
 def generate_question(state: dict) -> dict:
     """Create the next question. Returns the question as a dict for graph state."""
     topic = state["plan"]["topics"][state["current_topic_index"]]
-    difficulty = state["current_difficulty"]
     history = state.get("qa_history", [])
     decision = state.get("last_decision") or {}
-    previous_questions = _format_previous_questions(history)
-
     is_follow_up = decision.get("action") == "follow_up" and bool(history)
+    previous = question_tools.get_previous_questions(state, topic["name"])
+
     if is_follow_up:
-        last = history[-1]
-        concept = decision.get("focus_concept") or last["question"]["concept"]
-        docs = knowledge_tools.search_documentation(f"{topic['name']}: {concept}", topic=topic["name"])
-        user_prompt = FOLLOW_UP_QUESTION_PROMPT.format(
-            topic=topic["name"],
-            previous_question=last["question"]["text"],
-            previous_answer=last["answer"],
-            missing_points="; ".join(last["evaluation"]["missing_concepts"]) or "none listed",
-            focus_concept=concept,
-            difficulty=difficulty,
-            previous_questions=previous_questions,
-            documentation=knowledge_tools.format_documentation_context(docs),
-        )
+        concept = decision.get("focus_concept") or history[-1]["question"]["concept"]
     else:
         concept = choose_next_concept(topic, history)
-        search_query = f"{topic['name']}: {concept}" if concept else topic["name"]
-        docs = knowledge_tools.search_documentation(search_query, topic=topic["name"])
-        user_prompt = MAIN_QUESTION_PROMPT.format(
-            topic=topic["name"],
-            concept=concept or f"any other important {topic['name']} concept not asked yet",
-            difficulty=difficulty,
-            previous_questions=previous_questions,
-            documentation=knowledge_tools.format_documentation_context(docs),
-        )
 
-    messages = [SystemMessage(content=QUESTION_SYSTEM_PROMPT), HumanMessage(content=user_prompt)]
-    generated = llm_service.generate_structured(messages, GeneratedQuestion, agent_name="question_generator")
+    avoid_note, rejected = "", 0
+    for attempt in range(MAX_GENERATION_ATTEMPTS):
+        docs = knowledge_tools.search_documentation(
+            f"{topic['name']}: {concept}" if concept else topic["name"], topic=topic["name"])
+        user_prompt = _build_prompt(state, topic, concept, is_follow_up, docs, previous) + avoid_note
+        messages = [SystemMessage(content=QUESTION_SYSTEM_PROMPT), HumanMessage(content=user_prompt)]
+        generated = llm_service.generate_structured(messages, GeneratedQuestion, agent_name="question_generator")
+        embedding = question_tools.embed_question(generated.question)
+
+        duplicate = question_tools.find_duplicate(embedding, concept or generated.concept, previous)
+        if duplicate is None:
+            break
+        rejected += 1
+        logger.info("duplicate question rejected (similarity %.3f, attempt %d)", duplicate["similarity"], attempt + 1)
+        avoid_note = (f"\n\nIMPORTANT: your previous draft was too similar to a question this candidate was "
+                      f"already asked: \"{duplicate['text']}\". Ask about a clearly different aspect.")
+        if attempt == 1 and not is_follow_up:
+            # Second duplicate in a row: move to a different concept of the topic.
+            other = choose_next_concept(topic, history, exclude={concept} if concept else set())
+            concept = other or concept
+    else:
+        logger.warning("could not avoid a similar question after %d attempts; using the last one", MAX_GENERATION_ATTEMPTS)
 
     return {
         "question_id": str(uuid.uuid4()),
@@ -74,16 +81,45 @@ def generate_question(state: dict) -> dict:
         # Keep the concept WE chose (not the LLM's wording) so coverage tracking stays exact.
         "concept": concept or generated.concept,
         "question_type": generated.question_type,
-        "difficulty": difficulty,
+        "difficulty": state["current_difficulty"],
         "expected_key_points": generated.expected_key_points,
         "is_follow_up": is_follow_up,
         "sources": knowledge_tools.source_references(docs),
         # The Evaluator checks the answer against the same documentation.
         "reference_context": knowledge_tools.format_documentation_context(docs) if docs else None,
+        "embedding": embedding,  # for duplicate checks later in this interview and in future ones
+        "duplicates_rejected": rejected,
     }
 
 
-def choose_next_concept(topic: dict, history: list[dict]) -> str | None:
+def _build_prompt(state: dict, topic: dict, concept: str | None, is_follow_up: bool, docs: list[dict],
+                  previous: list[dict]) -> str:
+    history = state.get("qa_history", [])
+    asked = [item["text"] for item in previous]
+    previous_questions = "\n".join(f"- {text}" for text in asked[: len(history) + MAX_PAST_QUESTIONS_IN_PROMPT]) or "(none yet)"
+    documentation = knowledge_tools.format_documentation_context(docs)
+    if is_follow_up:
+        last = history[-1]
+        return FOLLOW_UP_QUESTION_PROMPT.format(
+            topic=topic["name"],
+            previous_question=last["question"]["text"],
+            previous_answer=last["answer"],
+            missing_points="; ".join(last["evaluation"]["missing_concepts"]) or "none listed",
+            focus_concept=concept,
+            difficulty=state["current_difficulty"],
+            previous_questions=previous_questions,
+            documentation=documentation,
+        )
+    return MAIN_QUESTION_PROMPT.format(
+        topic=topic["name"],
+        concept=concept or f"any other important {topic['name']} concept not asked yet",
+        difficulty=state["current_difficulty"],
+        previous_questions=previous_questions,
+        documentation=documentation,
+    )
+
+
+def choose_next_concept(topic: dict, history: list[dict], exclude: set[str] = frozenset()) -> str | None:
     """Return the next concept of this topic that has not been asked yet.
 
     Order: the planner's target concepts first, then other concepts from the
@@ -94,15 +130,9 @@ def choose_next_concept(topic: dict, history: list[dict]) -> str | None:
         record["question"]["concept"].strip().lower()
         for record in history
         if record["question"]["topic"] == topic["name"]
-    }
+    } | {concept.strip().lower() for concept in exclude}
     candidates = list(topic["target_concepts"]) + knowledge_tools.get_topic_concepts(topic["name"])
     for concept in candidates:
         if concept.strip().lower() not in asked:
             return concept
     return None
-
-
-def _format_previous_questions(history: list[dict]) -> str:
-    if not history:
-        return "(none yet)"
-    return "\n".join(f"- {record['question']['text']}" for record in history)

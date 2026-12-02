@@ -18,6 +18,7 @@ from langgraph.types import interrupt
 from backend.agents import evaluator_agent, manager_agent, planner_agent, question_agent, report_agent
 from backend.config import AVAILABLE_TOPICS, get_settings
 from backend.graph.state import InterviewState
+from backend.tools import memory_tools, question_tools
 
 logger = logging.getLogger("graph")
 
@@ -54,8 +55,17 @@ def prepare_topic_context(state: InterviewState) -> dict:
 
 
 @timed
+def load_candidate_history(state: InterviewState) -> dict:
+    """Long-term memory: register the interview and load the candidate's past performance."""
+    memory_tools.start_interview_record(state)
+    history = memory_tools.retrieve_candidate_history(state["candidate_id"], state["selected_topics"], state["thread_id"])
+    return {"candidate_history": history}
+
+
+@timed
 def planner_node(state: InterviewState) -> dict:
-    plan = planner_agent.create_plan(state["selected_topics"], state["start_difficulty"], state["duration_minutes"])
+    plan = planner_agent.create_plan(state["selected_topics"], state["start_difficulty"], state["duration_minutes"],
+                                     history=state.get("candidate_history"))
     # The interview clock starts once the plan is ready, i.e. just before the first question.
     # Start with the most important topic.
     return {
@@ -72,13 +82,11 @@ def question_node(state: InterviewState) -> dict:
 
 @timed
 def present_question(state: InterviewState) -> dict:
-    """Mark the question as asked.
-
-    In Phase 5 this node also saves the question to PostgreSQL (with its
-    embedding, for duplicate detection across interviews).
-    """
+    """Mark the question as asked and save it to long-term memory (with its embedding,
+    for duplicate detection in future interviews). The save is idempotent."""
     question = dict(state["current_question"])
     question["asked_at"] = time.time()
+    question_tools.save_question(state, question)
     return {"current_question": question}
 
 
@@ -110,6 +118,7 @@ def evaluator_node(state: InterviewState) -> dict:
         "input_type": answer.get("input_type", "text"),
         "evaluation": evaluation,
     }
+    memory_tools.save_answer(state, record)
     # qa_history uses operator.add, so returning a one-item list appends it.
     return {"qa_history": [record], "current_question": None}
 
@@ -121,4 +130,6 @@ def manager_node(state: InterviewState) -> dict:
 
 @timed
 def report_node(state: InterviewState) -> dict:
-    return {"report": report_agent.generate_report(state.get("qa_history", []), state["plan"])}
+    report = report_agent.generate_report(state.get("qa_history", []), state["plan"], state.get("candidate_history"))
+    memory_tools.update_candidate_performance(state["thread_id"], state["candidate_id"], report)
+    return {"report": report}
