@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
   Interview stage component (plain HTML/CSS/JS, no build step).
-  Layout: top bar / [ interviewer video tile | question + answer panel ] / control dock.
+  Layout (fills exactly one screen, 100vh x 100vw):
+    top bar / [ compact interviewer tile | question card + answer area ] / control dock.
+  The dock (mic, timer, Re-record, Submit) is always visible.
   Behaviour lives in stage.js, styles in stage.css.
 -->
 <html lang="en">
@@ -148,37 +150,33 @@
           <div class="step" data-step="transcribed"><span>3</span>Transcribed</div>
         </div>
 
+        <!-- One answer area; what it shows depends on the phase (see stage.css). -->
         <div class="answer-body">
-          <div class="last-feedback" id="lastFeedback"></div>
-          <p class="hint" id="answerHint">Press the microphone and answer out loud. Press it again when you are done.</p>
+          <div class="idle-box">
+            <div class="last-feedback" id="lastFeedback"></div>
+            <p class="hint" id="answerHint">Press the microphone and answer out loud. Press it again when you are done.</p>
+          </div>
           <p class="rec-msg"><span class="rec-dot"></span>Listening… answer out loud, then press the microphone again to stop.</p>
           <p class="done-msg">All questions answered. Preparing your report…</p>
-
           <div class="processing" id="processingBox"><div class="spinner"></div><span id="processingText">Transcribing…</span></div>
 
           <div class="transcript-box" id="transcriptBox">
-            <div class="label">Whisper heard <span id="transcriptMeta"></span></div>
-            <textarea id="transcript" rows="5" spellcheck="true"></textarea>
-            <small>You can fix recognition mistakes before submitting.</small>
+            <div class="label">Whisper heard <span id="transcriptMeta"></span> <em>· you can fix mistakes before submitting</em></div>
+            <textarea id="transcript" spellcheck="true"></textarea>
           </div>
 
           <div class="typed-box" id="typedBox">
             <div class="label">Type your answer</div>
-            <textarea id="typedAnswer" rows="6" placeholder="Explain your answer as you would say it in an interview…"></textarea>
+            <textarea id="typedAnswer" placeholder="Explain your answer as you would say it in an interview…"></textarea>
           </div>
 
           <div class="error-box" id="errorBox"></div>
-        </div>
-
-        <div class="answer-actions">
-          <button class="btn ghost" id="rerecordBtn">Re-record</button>
-          <button class="btn primary" id="submitBtn">Submit answer</button>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ===================== Control dock ===================== -->
+  <!-- ===================== Control dock (always visible) ===================== -->
   <footer class="dock">
     <div class="dock-side">
       <span class="status-text" id="statusText">Waiting to start</span>
@@ -195,11 +193,12 @@
       <span class="rec-timer" id="recTimer">00:00</span>
     </div>
     <div class="dock-side right">
-      <button class="btn ghost" id="typeBtn">⌨ Type instead</button>
+      <button class="btn ghost" id="typeBtn">⌨ Type</button>
+      <button class="btn ghost" id="rerecordBtn">↻ Re-record</button>
+      <button class="btn primary" id="submitBtn">Submit answer</button>
     </div>
   </footer>
 </div>
-
 <audio id="tts" preload="auto"></audio>
 <script src="stage.js"></script>
 </body>

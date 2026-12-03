@@ -46,8 +46,10 @@
   let interviewStart = null;
 
   function setPhase(newPhase) {
+    // "from-*" remembers which answer box to keep visible while an answer is being submitted
+    const keep = newPhase === "submitted" ? (phase === "typing" ? " from-typing" : " from-transcript") : "";
+    app.className = app.className.replace(/\b(phase|from)-\S+/g, "").replace(/\s+/g, " ").trim() + " phase-" + newPhase + keep;
     phase = newPhase;
-    app.className = app.className.replace(/\bphase-\S+/g, "").trim() + " phase-" + newPhase;
     updateSteps();
     updateStatusText();
     updateButtons();
@@ -89,20 +91,32 @@
     $("micBtn").disabled = micBusy;
     $("micBtn").setAttribute("aria-label", phase === "recording" ? "Stop recording" : "Start recording");
     $("typeBtn").disabled = micBusy || phase === "recording";
-    $("typeBtn").textContent = phase === "typing" ? "🎤 Use microphone" : "⌨ Type instead";
+    $("typeBtn").textContent = phase === "typing" ? "🎤 Speak" : "⌨ Type";
     $("replayBtn").disabled = !audio.src || phase === "recording" || !started;
+    // Re-record and Submit stay visible at all times; they are enabled only when they can act.
+    $("rerecordBtn").disabled = !(phase === "transcribed" || phase === "error");
+    $("submitBtn").disabled = !(phase === "transcribed" || phase === "typing");
   }
 
   // ------------------------------------------------------------------ frame height
   // Fill the visible browser window so the whole interview fits on one screen.
   function fitHeight() {
+    // Exactly the browser window height (the Streamlit page around the iframe has no padding).
     let height = 720;
-    try { height = Math.max(560, window.parent.innerHeight - 8); } catch (e) { /* cross-origin: keep default */ }
+    try { height = Math.max(320, window.parent.innerHeight); } catch (e) { /* cross-origin: keep default */ }
     document.documentElement.style.height = height + "px";
     app.style.height = height + "px";
     post("streamlit:setFrameHeight", { height: height });
   }
   try { window.parent.addEventListener("resize", fitHeight); } catch (e) { /* ignore */ }
+  // Some resizes (zoom, device emulation, moving between monitors) do not reach the iframe
+  // as a resize event, so also check the window height once a second.
+  let lastParentHeight = 0;
+  setInterval(() => {
+    let current = 0;
+    try { current = window.parent.innerHeight; } catch (e) { return; }
+    if (current !== lastParentHeight) { lastParentHeight = current; fitHeight(); }
+  }, 1000);
 
   // ------------------------------------------------------------------ audio + lip sync
   let audioCtx = null;

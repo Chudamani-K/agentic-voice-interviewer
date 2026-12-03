@@ -23,12 +23,18 @@ from components.avatar import render_interview_stage
 ACTION_LABELS = {"follow_up": "Follow-up", "next_question": "Next question",
                  "next_topic": "Next topic", "finish": "Interview finished"}
 
-# Hide Streamlit's header and padding so the interview stage fills the window.
+# While the stage is shown it owns the whole window (100vh x 100vw): hide Streamlit's header,
+# sidebar, padding and element gaps, and stop the page itself from scrolling.
 FULL_SCREEN_CSS = """<style>
-  header, footer, [data-testid="stToolbar"] {display: none !important;}
+  header, footer, [data-testid="stToolbar"], [data-testid="stSidebar"],
+  [data-testid="stSidebarCollapsedControl"], [data-testid="stDecoration"] {display: none !important;}
+  html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+    overflow: hidden !important; height: 100vh !important; background: #0b1020;}
   .block-container, [data-testid="stMainBlockContainer"] {padding: 0 !important; max-width: 100% !important;}
-  [data-testid="stAppViewContainer"], .stApp {background: #0b1020;}
-  iframe {display: block;}
+  [data-testid="stVerticalBlock"] {gap: 0 !important;}
+  /* the element holding this <style> takes no space (the CSS still applies) */
+  [data-testid="stElementContainer"]:has(style), .stMarkdown:has(style) {display: none !important;}
+  iframe {display: block; width: 100vw !important;}
 </style>"""
 
 
