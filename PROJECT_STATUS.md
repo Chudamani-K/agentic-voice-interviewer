@@ -517,6 +517,16 @@ Known issues:
 - Streamlit names the home page "app" in the sidebar (it uses the file name `frontend/app.py`, which the spec fixes).
 - A long report renders in about 2-4 s (charts are drawn in the browser).
 
+### Phase 8 redesign: light theme and proper buttons (user request, 3 Dec 2026)
+
+The whole app, including the interview stage and the reports, now uses a light theme (`#f5f7fb` background, white
+cards, indigo `#4f46e5` accent). Buttons are real buttons inside their cards: filled primary and outlined secondary,
+with hover, pressed and keyboard-focus states; home-page cards have equal heights so their buttons line up. Setup
+pages use two cards (form + "what to expect"); History rows are cards with Continue (primary) / Open report
+(secondary). Chart colours were switched to the light-mode palette and re-validated on white (separation checks
+pass; three colours are below 3:1 contrast, covered by legends and table views). The one-screen interview layout
+was re-measured at 1366×768 and 1920×1080 (no overflow, all controls visible). Tests: 138 passed.
+
 ## Next
 
 Phase 9 (Docker, integration tests, latency measurements, README, demo): list files and confirm before starting.

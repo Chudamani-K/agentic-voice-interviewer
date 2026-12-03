@@ -41,18 +41,18 @@ def trend_chart(trend: list[dict]):
     topics = [topic for topic in interview_ui.TOPIC_COLORS if topic in set(data["topic"])]
     color = alt.Color("topic:N", title="Topic",
                       scale=alt.Scale(domain=topics, range=[interview_ui.TOPIC_COLORS[t] for t in topics]),
-                      legend=alt.Legend(orient="top", labelColor="#c7ccf0", titleColor="#98a1c8"))
+                      legend=alt.Legend(orient="top", labelColor="#111827", titleColor="#5b6478"))
     base = alt.Chart(data).encode(
         x=alt.X("completed_at:T", title=None,
-                axis=alt.Axis(labelColor="#98a1c8", grid=False, format="%d %b %H:%M", tickCount=6)),
+                axis=alt.Axis(labelColor="#5b6478", grid=False, format="%d %b %H:%M", tickCount=6)),
         y=alt.Y("average_score:Q", scale=alt.Scale(domain=[0, 10]), title="Score (0-10)",
-                axis=alt.Axis(gridColor="#1f2850", labelColor="#98a1c8", titleColor="#98a1c8")),
+                axis=alt.Axis(**interview_ui.AXIS)),
         color=color,
         tooltip=[alt.Tooltip("topic:N", title="Topic"), alt.Tooltip("average_score:Q", title="Score"),
                  alt.Tooltip("completed_at:T", title="Date", format="%d %b %Y %H:%M")],
     )
     lines = base.mark_line(strokeWidth=2)
-    points = base.mark_point(size=70, filled=True, stroke="#121933", strokeWidth=2)
+    points = base.mark_point(size=70, filled=True, stroke="#ffffff", strokeWidth=2)
     return (lines + points).properties(height=280).configure_view(stroke=None).configure(background="transparent")
 
 
@@ -104,17 +104,18 @@ st.subheader("All interviews")
 for item in interviews:
     started = item["started_at"][:16].replace("T", " ")
     score = f"{item['overall_score']:.1f} / 10" if item["overall_score"] is not None else "unfinished"
-    row = st.columns([2.2, 3, 1.2, 1.2, 1.4])
-    row[0].write(f"**{started}**")
-    row[1].write(", ".join(item["topics"]) + f" · {item['mode']} · {item['duration_minutes']} min")
-    row[2].write(score)
-    row[3].write(f"{item['answers']} answers")
-    if item["completed_at"]:
-        if row[4].button("Open report", key=f"open_{item['interview_id']}"):
-            st.session_state.history_open = item["interview_id"]
-    else:
-        row[4].button("Continue", key=f"continue_{item['interview_id']}",
-                      on_click=continue_interview, args=(item["interview_id"], item["mode"]))
+    with st.container(border=True):
+        row = st.columns([2.2, 3, 1.2, 1.2, 1.6], vertical_alignment="center")
+        row[0].write(f"**{started}**")
+        row[1].write(", ".join(item["topics"]) + f" · {item['mode']} · {item['duration_minutes']} min")
+        row[2].markdown(f"**{score}**" if item["completed_at"] else theme.pills(["unfinished"]), unsafe_allow_html=True)
+        row[3].write(f"{item['answers']} answers")
+        if item["completed_at"]:
+            if row[4].button("Open report", key=f"open_{item['interview_id']}", use_container_width=True):
+                st.session_state.history_open = item["interview_id"]
+        else:
+            row[4].button("Continue", type="primary", key=f"continue_{item['interview_id']}", use_container_width=True,
+                          on_click=continue_interview, args=(item["interview_id"], item["mode"]))
 
 if st.session_state.history_open:
     st.divider()

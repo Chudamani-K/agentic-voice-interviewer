@@ -38,13 +38,21 @@ def show_setup():
         st.error(str(error))
         st.stop()
 
-    st.text_input("Candidate ID", key="candidate_id", value="candidate-1",
-                  help="Your interviews are remembered under this ID to personalise the next ones.")
-    st.multiselect("Topics", options["topics"], key="topics")
-    st.select_slider("Difficulty", options["difficulties"], value="medium", key="difficulty")
-    st.radio("Duration (minutes)", options["durations"], horizontal=True, key="duration")
-    st.button("Start interview", type="primary", on_click=start_interview)
-    interview_ui.continue_unfinished(KEY)
+    form, side = st.columns([3, 2], gap="large")
+    with form, st.container(border=True):
+        st.text_input("Candidate ID", key="candidate_id", value="candidate-1",
+                      help="Your interviews are remembered under this ID to personalise the next ones.")
+        st.multiselect("Topics", options["topics"], key="topics", placeholder="Choose one or more topics")
+        st.select_slider("Difficulty", options["difficulties"], value="medium", key="difficulty")
+        st.radio("Duration (minutes)", options["durations"], horizontal=True, key="duration",
+                 format_func=lambda minutes: f"{minutes} min · ~{7 if minutes == 15 else 12} questions")
+        st.button("Start interview", type="primary", on_click=start_interview, use_container_width=True)
+    with side, st.container(border=True):
+        theme.card_text("What to expect", equal_height=False, text=
+                        "Ava reads each question aloud. Press the microphone to answer, press it again to stop, "
+                        "check the transcript and submit. You can also type. Weak answers on important topics get "
+                        "a follow-up; strong answers get harder questions.")
+        interview_ui.continue_unfinished(KEY)
 
 
 interview_ui.show_error(KEY)

@@ -29,7 +29,7 @@ FULL_SCREEN_CSS = """<style>
   header, footer, [data-testid="stToolbar"], [data-testid="stSidebar"],
   [data-testid="stSidebarCollapsedControl"], [data-testid="stDecoration"] {display: none !important;}
   html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
-    overflow: hidden !important; height: 100vh !important; background: #0b1020;}
+    overflow: hidden !important; height: 100vh !important; background: #f5f7fb;}
   .block-container, [data-testid="stMainBlockContainer"] {padding: 0 !important; max-width: 100% !important;}
   [data-testid="stVerticalBlock"] {gap: 0 !important;}
   /* the element holding this <style> takes no space (the CSS still applies) */
@@ -211,15 +211,17 @@ def _show_progress(interview: dict):
 
 
 # Topic chart colours: one fixed colour per topic (colour follows the topic, never its rank).
-# Validated with the dataviz palette checker on the app's dark surface (#121933): all checks pass.
+# Checked with the dataviz palette validator on the white chart surface: separation checks pass;
+# three colours are below 3:1 contrast, so every chart also has a legend and a table view.
 TOPIC_COLORS = {
-    "Python": "#3987e5",
-    "Machine Learning": "#d95926",
-    "RAG": "#199e70",
-    "LangChain and LangGraph": "#c98500",
-    "FastAPI": "#d55181",
+    "Python": "#2a78d6",
+    "Machine Learning": "#eb6834",
+    "RAG": "#1baf7a",
+    "LangChain and LangGraph": "#eda100",
+    "FastAPI": "#e87ba4",
 }
-SCORE_BAR_COLOR = "#3987e5"  # single hue: the bars show magnitude, not identity
+SCORE_BAR_COLOR = "#2a78d6"  # single hue: the bars show magnitude, not identity
+AXIS = {"labelColor": "#5b6478", "titleColor": "#5b6478", "gridColor": "#e9ecf3"}
 
 
 def score_bar_chart(topic_scores: list[dict]):
@@ -229,16 +231,15 @@ def score_bar_chart(topic_scores: list[dict]):
 
     data = pd.DataFrame(topic_scores)
     base = alt.Chart(data).encode(
-        y=alt.Y("topic:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220, labelColor="#c7ccf0")),
+        y=alt.Y("topic:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220, labelColor="#111827")),
         x=alt.X("average_score:Q", scale=alt.Scale(domain=[0, 10]), title="Score (0-10)",
-                axis=alt.Axis(grid=True, gridColor="#1f2850", labelColor="#98a1c8", titleColor="#98a1c8",
-                              values=[0, 2, 4, 6, 8, 10])),
+                axis=alt.Axis(grid=True, values=[0, 2, 4, 6, 8, 10], **AXIS)),
         tooltip=[alt.Tooltip("topic:N", title="Topic"), alt.Tooltip("average_score:Q", title="Score"),
                  alt.Tooltip("importance:N", title="Importance"),
                  alt.Tooltip("questions_answered:Q", title="Questions")],
     )
     bars = base.mark_bar(color=SCORE_BAR_COLOR, cornerRadiusEnd=4, height=18)
-    labels = base.mark_text(align="left", dx=6, color="#e8ebff").encode(text=alt.Text("average_score:Q", format=".1f"))
+    labels = base.mark_text(align="left", dx=6, color="#111827").encode(text=alt.Text("average_score:Q", format=".1f"))
     return (bars + labels).properties(height=max(90, 42 * len(data))).configure_view(stroke=None) \
         .configure(background="transparent")
 

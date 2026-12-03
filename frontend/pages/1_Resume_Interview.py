@@ -48,37 +48,56 @@ def start_interview():
 
 
 def show_upload():
-    st.text_input("Candidate ID", key="resume_candidate_id", value="candidate-1")
-    st.file_uploader("Resume (PDF)", type=["pdf"], key="resume_file")
-    st.text_area("Job description (optional)", key="job_description", height=150,
-                 placeholder="Paste the job description to focus the interview on its requirements.")
-    st.button("Analyse resume", type="primary", on_click=analyse_resume)
-    st.caption("Only the extracted profile is stored, not your resume file.")
-    interview_ui.continue_unfinished(KEY)
+    form, side = st.columns([3, 2], gap="large")
+    with form, st.container(border=True):
+        st.text_input("Candidate ID", key="resume_candidate_id", value="candidate-1")
+        st.file_uploader("Resume (PDF)", type=["pdf"], key="resume_file")
+        st.text_area("Job description (optional)", key="job_description", height=150,
+                     placeholder="Paste the job description to focus the interview on its requirements.")
+        st.button("Analyse resume", type="primary", on_click=analyse_resume, use_container_width=True)
+        st.caption("Only the extracted profile is stored, not your resume file.")
+    with side, st.container(border=True):
+        theme.card_text("How it works", equal_height=False, text=
+                        "Ava reads your resume, compares it with the job description, and focuses on the gaps "
+                        "and on the technologies you used in your own projects.")
+        interview_ui.continue_unfinished(KEY)
+
+
+def change_resume():
+    st.session_state.resume_upload = None
+
+
+IMPORTANCE_PILL = {"critical": "weak", "high": "", "medium": "", "low": ""}
 
 
 def show_analysis(upload: dict):
     profile = upload["profile"]
-    st.subheader("What we found")
-    st.write(f"**Experience:** {profile['years_of_experience']} years. {profile['experience_summary']}")
-    st.write("**Technologies:** " + ", ".join(profile["programming_languages"] + profile["frameworks_and_tools"]))
-    if profile["projects"]:
-        st.write("**Projects:**")
-        for project in profile["projects"]:
-            st.write(f"- **{project['name']}**: {project['summary']}")
+    found, focus = st.columns([3, 2], gap="large")
+    with found, st.container(border=True):
+        st.subheader("What we found")
+        st.write(f"**Experience:** {profile['years_of_experience']} years. {profile['experience_summary']}")
+        st.markdown("**Technologies**<br>" + theme.pills(profile["programming_languages"] + profile["frameworks_and_tools"]),
+                    unsafe_allow_html=True)
+        if profile["projects"]:
+            st.write("**Projects**")
+            for project in profile["projects"]:
+                st.write(f"- **{project['name']}**: {project['summary']}")
 
-    st.subheader("Interview focus")
-    if not upload["topics"]:
-        st.warning("No supported topics (Python, Machine Learning, RAG, LangChain and LangGraph, FastAPI) were found.")
-        return
-    for item in upload["topics"]:
-        projects = f" · projects: {', '.join(item['projects'])}" if item["projects"] else ""
-        st.write(f"- **{item['topic']}** ({item['importance']}): {item['reason']}{projects}")
-    st.caption(f"Starting difficulty from your experience: {upload['suggested_difficulty']}. "
-               "A 15-minute interview covers the top 3 topics, a 30-minute one the top 4.")
-    st.radio("Duration (minutes)", [15, 30], horizontal=True, key="resume_duration")
-    st.button("Start interview", type="primary", on_click=start_interview)
-
+    with focus, st.container(border=True):
+        st.subheader("Interview focus")
+        if not upload["topics"]:
+            st.warning("No supported topics (Python, Machine Learning, RAG, LangChain and LangGraph, FastAPI) were found.")
+            st.button("Use a different resume", on_click=change_resume, use_container_width=True)
+            return
+        for item in upload["topics"]:
+            projects = f" · projects: {', '.join(item['projects'])}" if item["projects"] else ""
+            st.markdown(f"{theme.pills([item['importance']], IMPORTANCE_PILL[item['importance']])} "
+                        f"**{item['topic']}**: {item['reason']}{projects}", unsafe_allow_html=True)
+        st.caption(f"Starting difficulty from your experience: {upload['suggested_difficulty']}. "
+                   "A 15-minute interview covers the top 3 topics, a 30-minute one the top 4.")
+        st.radio("Duration (minutes)", [15, 30], horizontal=True, key="resume_duration")
+        st.button("Start interview", type="primary", on_click=start_interview, use_container_width=True)
+        st.button("Use a different resume", on_click=change_resume, use_container_width=True)
 
 interview_ui.show_error(KEY)
 if st.session_state[KEY] is not None:
