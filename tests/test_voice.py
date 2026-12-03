@@ -61,3 +61,27 @@ def test_live_tts_to_stt_round_trip():
     assert audio, "Edge TTS returned no audio"
     result = speech_to_text.transcribe(audio, "base")
     assert "generator" in result.text.lower() and "yield" in result.text.lower()
+
+
+def test_question_audio_is_synthesized_once_even_when_requested_concurrently(monkeypatch):
+    import threading
+    import time
+
+    from backend.services import interview_service
+
+    calls = []
+
+    def slow_tts(text):
+        calls.append(text)
+        time.sleep(0.3)
+        return b"mp3"
+
+    monkeypatch.setattr(text_to_speech, "synthesize_speech", slow_tts)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(interview_service._synthesize_once("q-concurrent", "Hi?")))
+               for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert calls == ["Hi?"] and results == [b"mp3"] * 3

@@ -11,7 +11,7 @@ Last updated: 2 December 2026
 | 4. Interview Manager (hybrid LLM path) | **Complete** (tested, see below) |
 | 5. Long-term memory (PostgreSQL) | **Complete** (tested, see below) |
 | 6. Resume + topic modes | **Complete** (tested, see below) |
-| 7. Voice | Not started |
+| 7. Voice | **Complete** (tested, see below) |
 | 8. Avatar + UI | Not started |
 | 9. Docker + final quality | Not started (Docker Desktop not installed yet) |
 
@@ -421,6 +421,59 @@ Known issues / limits:
 - An LLM-generated project question can contain a small inaccuracy (one called `Depends` a decorator); the evaluator
   still grades against documentation-backed key points.
 
+---
+
+## Phase 7: Voice connected to the real interview (complete)
+
+**Architecture (as specified):** audio never enters the graph. The API turns questions into speech and transcribes
+answers; the graph is resumed with plain text, so voice and typed answers share one workflow.
+
+```text
+graph pauses at interrupt() ──► API returns the question ──► background thread: Edge TTS (cached per question)
+browser plays it (avatar lip-sync) ──► push-to-talk recording (WebM/Opus)
+──► POST /interviews/{id}/transcribe (Faster-Whisper, local CPU) ──► candidate checks / corrects the transcript
+──► POST /interviews/{id}/answers/text {input_type: "audio"} ──► Command(resume=...) ──► evaluator → manager → next question
+```
+
+Endpoints: `GET /interviews/{id}/questions/{question_id}/audio` (MP3, 204 if TTS is down → text only),
+`POST /interviews/{id}/transcribe` (transcript only), `POST /interviews/{id}/answers/audio` (transcribe + submit in
+one call; checks the question is still pending *before* spending time on transcription), and `answers/text` now
+accepts `input_type: "audio"` for corrected transcripts. Errors: 422 for unusable recordings ("type your answer
+instead"), 409 stale question, 413 > 10 MB.
+
+Details:
+- Whisper gets a short vocabulary hint (`initial_prompt`: FastAPI, Depends, LangGraph, ChromaDB, async def, … plus
+  the question's topic and concept). Live: "FastAPI" and "Depends" are now spelled correctly (Phase 1b gave
+  "Fast API", "Depend"); "async def" was heard as "definite", so it was added to the hint.
+- Whisper is loaded at API startup (`PRELOAD_WHISPER`), runs one transcription at a time (CPU-bound).
+- Question audio is generated in a background thread as soon as a question exists (`PREFETCH_QUESTION_AUDIO`), with a
+  per-question lock so concurrent requests synthesize it only once.
+- Frontend: both interview pages switch to the one-screen voice stage after Start (avatar, push-to-talk, waveform,
+  status steps, editable transcript, typed fallback). The stage now shows real progress, a server-synced timer, tags
+  (Follow-up / question type / difficulty / "Your project: …"), the Manager's reason for a follow-up or topic change,
+  and feedback on the previous answer. A failed submit keeps the answer and shows the error. The setup and report
+  screens stay normal Streamlit. `spikes/voice_poc.py` was removed.
+
+Tests: 6 new API tests (question audio cached and 204 fallback, transcribe-only does not submit and passes the
+question context, audio answer resumes the graph with `input_type="audio"`, unusable recording 422, stale question
+409 without transcribing, corrected transcript submitted as audio) + 1 concurrency test (TTS runs once for 3
+simultaneous requests). Full suite: **132 passed**.
+
+Live checks (real TTS, Whisper base, LLMs):
+- API: two spoken answers (an Edge TTS Indian-English voice as the "candidate", 23 s and 15 s of audio):
+  transcription 3.5 s and 2.6 s, whole turn 13-14 s (transcription + evaluator + manager + next question),
+  first answer 6.7/10 → **LLM decided a follow-up**.
+- Browser (1366×768, one screen, no scrolling): Start → Ava speaks the question → record (simulated microphone: the
+  browser pane has no real one) → "Whisper heard … · 2.12 s" → corrected transcript submitted → next question spoken
+  at "hard" with "Last answer: 10/10" → weak typed answer → "Follow-up" tag and "Follow-up (Rule): Score 0.1 is below
+  5.0 on a critical topic" → interview continued to the final report.
+- Edge TTS: 2-6 s per question (runs in the background while the page updates).
+
+Known issues:
+- Real-microphone recording is confirmed by the user on the Phase 1b page; on the integrated pages it was tested with
+  a simulated microphone stream.
+- A turn takes ~13 s on this laptop (three LLM calls + Whisper); a spinner-like "Processing" state covers it.
+
 ## Next
 
-Phase 7 (Voice: Faster-Whisper and Edge TTS integrated with the API and LangGraph interrupt/resume): list files and confirm before starting.
+Phase 8 (Animated avatar and UI integration: polish, history and report views): list files and confirm before starting.

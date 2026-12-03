@@ -1,4 +1,4 @@
-"""Resume-based interview page (typed answers; voice comes in Phase 7).
+"""Resume-based interview page (voice or typed answers).
 
 Step 1: upload a PDF resume (+ optional job description) -> the backend extracts a profile,
         finds the supported topics and the gaps against the job.
@@ -11,9 +11,10 @@ from components import interview_ui
 
 KEY = "resume_interview"
 
-st.set_page_config(page_title="Resume Interview", page_icon="📄")
-st.title("Resume-based interview")
+st.set_page_config(page_title="Resume Interview", page_icon="📄", layout="wide")
 interview_ui.init_state(KEY)
+if not interview_ui.stage_active(KEY):  # the voice stage uses the whole screen
+    st.title("Resume-based interview")
 st.session_state.setdefault("resume_upload", None)
 
 

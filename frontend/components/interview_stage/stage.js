@@ -299,7 +299,7 @@
   // ------------------------------------------------------------------ UI events
   $("startBtn").onclick = () => {
     started = true;
-    interviewStart = Date.now();
+    if (!interviewStart) interviewStart = Date.now();
     ensureAudioContext();                 // created inside a click, so the browser allows audio
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     setPhase("ready");
@@ -315,16 +315,17 @@
     setPhase("typing");
     $("typedAnswer").focus();
   };
+  let phaseBeforeSubmit = null;
   $("submitBtn").onclick = () => {
     const typed = phase === "typing";
     const answer = (typed ? $("typedAnswer").value : $("transcript").value).trim();
     if (!answer) { showError("The answer is empty."); return; }
     hideError();
-    sendEvent({ type: "submit", answer: answer, source: typed ? "typed" : "voice" });
+    phaseBeforeSubmit = phase;
+    pendingEventId = sendEvent({ type: "submit", answer: answer, source: typed ? "typed" : "voice" });
     setAvatar("thinking");
     setPhase("submitted");
   };
-  $("restartBtn").onclick = () => { sendEvent({ type: "restart" }); interviewStart = Date.now(); };
   $("model").onchange = (e) => {
     whisperModel = e.target.value;
     sendEvent({ type: "model", model: whisperModel });
@@ -333,11 +334,35 @@
   setInterval(() => { if (interviewStart) $("timer").textContent = fmt((Date.now() - interviewStart) / 1000); }, 1000);
 
   // ------------------------------------------------------------------ render from Python
+  function renderTags(tags) {
+    const box = $("questionTags");
+    box.replaceChildren();
+    tags.forEach((tag) => {
+      const span = document.createElement("span");
+      span.className = "tag " + (tag.kind || "");
+      span.textContent = tag.text;
+      box.appendChild(span);
+    });
+  }
+
+  function renderFeedback(feedback) {
+    const box = $("lastFeedback");
+    box.replaceChildren();
+    if (!feedback) return;
+    const strong = document.createElement("strong");
+    strong.textContent = "Last answer: " + feedback.score + "/10. ";
+    box.append(strong, document.createTextNode(feedback.text || ""));
+  }
+
   function onRender(args) {
     const header = args.header || {};
     $("title").textContent = header.title || "AI Technical Interview";
     $("progress").textContent = header.progress || "";
     $("questionMeta").textContent = header.question_meta ? "· " + header.question_meta : "";
+    renderTags(header.tags || []);
+    $("decisionText").textContent = header.decision || "";
+    renderFeedback(header.last_feedback);
+    if (typeof header.elapsed_seconds === "number") interviewStart = Date.now() - header.elapsed_seconds * 1000;
     whisperModel = args.whisper_model || whisperModel;
     $("model").value = whisperModel;
     finished = Boolean(header.finished);
@@ -362,7 +387,7 @@
       if (!args.audio_b64 && started) $("statusText").textContent = "Voice unavailable. Please read the question";
     }
 
-    // Transcription result for the recording we sent.
+    // Result for the recording / answer we sent (transcript, transcription error or submit error).
     const answer = args.answer_state;
     if (answer && answer.event_id && answer.event_id !== handledAnswerEventId && answer.event_id === pendingEventId) {
       handledAnswerEventId = answer.event_id;
@@ -372,6 +397,10 @@
         $("transcript").value = answer.transcript;
         $("transcriptMeta").textContent = "· " + answer.seconds + " s · Whisper " + answer.model;
         setPhase("transcribed");
+      } else if (answer.status === "submit_failed") {
+        // The answer could not be submitted (e.g. backend busy): keep it so nothing is lost.
+        setPhase(phaseBeforeSubmit || "ready");
+        showError(answer.message || "The answer could not be submitted. Please try again.");
       } else {
         showError(answer.message || "Transcription failed.");
         setPhase("error");

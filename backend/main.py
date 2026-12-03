@@ -16,7 +16,7 @@ from backend.config import get_settings
 from backend.database.connection import create_pool, create_schema, ensure_database_exists, set_pool
 from backend.graph.checkpointer import create_checkpointer
 from backend.graph.workflow import build_graph
-from backend.services import llm_service
+from backend.services import llm_service, speech_to_text
 from backend.tools import knowledge_tools
 
 
@@ -34,6 +34,8 @@ async def lifespan(app: FastAPI):
     app.state.graph = build_graph(create_checkpointer(pool))
     llm_service.get_providers()  # build providers now and log any missing keys
     knowledge_tools.search_documentation("warm-up", k=1)  # load the embedding model before the first interview
+    if settings.preload_whisper:
+        speech_to_text.get_model(settings.whisper_model)  # so the first spoken answer is not slow
     try:
         yield
     finally:

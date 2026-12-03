@@ -54,12 +54,28 @@ def start_resume_interview(candidate_id: str, resume_id: str, duration_minutes: 
     return _request("POST", "/interviews", json=body)
 
 
+def get_question_audio(thread_id: str, question_id: str) -> bytes | None:
+    """The spoken question (MP3), or None when text-to-speech is unavailable."""
+    try:
+        response = requests.get(f"{BACKEND_URL}/interviews/{thread_id}/questions/{question_id}/audio", timeout=60)
+    except requests.RequestException:
+        return None
+    return response.content if response.status_code == 200 else None
+
+
+def transcribe(thread_id: str, audio: bytes, mime: str, model: str) -> dict:
+    extension = "ogg" if "ogg" in mime else "mp4" if "mp4" in mime else "webm"
+    return _request("POST", f"/interviews/{thread_id}/transcribe",
+                    files={"file": (f"answer.{extension}", audio, mime or "audio/webm")}, data={"model": model})
+
+
 def get_interview(thread_id: str) -> dict:
     return _request("GET", f"/interviews/{thread_id}")
 
 
-def submit_text_answer(thread_id: str, question_id: str, answer: str) -> dict:
-    return _request("POST", f"/interviews/{thread_id}/answers/text", json={"question_id": question_id, "answer": answer})
+def submit_text_answer(thread_id: str, question_id: str, answer: str, input_type: str = "text") -> dict:
+    return _request("POST", f"/interviews/{thread_id}/answers/text",
+                    json={"question_id": question_id, "answer": answer, "input_type": input_type})
 
 
 def retry(thread_id: str) -> dict:

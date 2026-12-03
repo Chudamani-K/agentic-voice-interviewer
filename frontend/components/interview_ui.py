@@ -1,23 +1,50 @@
-"""Interview views shared by the topic and resume interview pages (typed answers).
+"""Interview views shared by the topic and resume interview pages.
 
-Streamlit re-runs the page script after every interaction. To avoid duplicate
-requests, backend calls happen only inside button callbacks (on_click), and the
-latest interview status is kept in st.session_state[key]. The backend also rejects
-an answer for a question that is no longer pending (HTTP 409).
+While a question is pending, the page shows the one-screen voice interview stage
+(components/avatar.py): Ava speaks the question (Edge TTS via the API), the candidate
+answers with push-to-talk (transcribed by the API with Faster-Whisper) or by typing,
+checks the transcript, and submits. The report, retry and setup screens are normal
+Streamlit widgets.
+
+Streamlit re-runs the page script after every interaction, so:
+- each browser event from the stage has an id and is handled only once;
+- button callbacks (on_click) are used for the other backend calls;
+- the backend also rejects an answer for a question that is no longer pending (HTTP 409).
 
 `key` keeps each page's interview separate in the shared session state.
 """
 
+import base64
+
 import api_client
 import streamlit as st
+from components.avatar import render_interview_stage
 
 ACTION_LABELS = {"follow_up": "Follow-up", "next_question": "Next question",
                  "next_topic": "Next topic", "finish": "Interview finished"}
+
+# Hide Streamlit's header and padding so the interview stage fills the window.
+FULL_SCREEN_CSS = """<style>
+  header, footer, [data-testid="stToolbar"] {display: none !important;}
+  .block-container, [data-testid="stMainBlockContainer"] {padding: 0 !important; max-width: 100% !important;}
+  [data-testid="stAppViewContainer"], .stApp {background: #0b1020;}
+  iframe {display: block;}
+</style>"""
 
 
 def init_state(key: str) -> None:
     st.session_state.setdefault(key, None)  # latest InterviewStatusResponse as a dict
     st.session_state.setdefault(f"{key}_error", None)
+    st.session_state.setdefault(f"{key}_answer_state", None)  # result of the last stage event
+    st.session_state.setdefault(f"{key}_handled", set())  # stage event ids already handled
+    st.session_state.setdefault(f"{key}_audio", {})  # question_id -> MP3 bytes or None
+    st.session_state.setdefault(f"{key}_model", "base")  # Whisper model chosen in the stage
+
+
+def stage_active(key: str) -> bool:
+    """True while a question is pending, i.e. the full-screen voice stage is shown."""
+    interview = st.session_state.get(key)
+    return bool(interview) and interview["status"] == "waiting_for_answer"
 
 
 def set_error(key: str, message: str | None) -> None:
@@ -30,22 +57,6 @@ def show_error(key: str) -> None:
 
 
 # ----------------------------------------------------------------- callbacks
-def _submit_answer(key: str, thread_id: str, question_id: str):
-    answer = st.session_state.get(f"{key}_answer_{question_id}", "").strip()
-    if not answer:
-        set_error(key, "Type an answer first (or write what you know, even partially).")
-        return
-    try:
-        with st.spinner("Evaluating your answer..."):
-            st.session_state[key] = api_client.submit_text_answer(thread_id, question_id, answer)
-        set_error(key, None)
-    except api_client.BackendError as error:
-        set_error(key, str(error))
-        if str(error).startswith("409"):
-            # Someone (another tab, a rerun) already answered: reload the real state.
-            st.session_state[key] = api_client.get_interview(thread_id)
-
-
 def _retry(key: str, thread_id: str):
     try:
         with st.spinner("Retrying..."):
@@ -74,23 +85,114 @@ def continue_unfinished(key: str) -> None:
         st.button("Load interview", on_click=_load, args=(key,), key=f"{key}_load_button")
 
 
-# ----------------------------------------------------------------- views
+# ----------------------------------------------------------------- page body
 def render_interview(key: str) -> None:
-    """Progress, the current question or the final report, for st.session_state[key]."""
+    """The voice stage while a question is pending, otherwise the report or a retry button."""
     interview = st.session_state[key]
+    if interview["status"] == "waiting_for_answer":
+        _render_voice_stage(key, interview)
+        return
     _show_progress(interview)
     if interview["status"] == "completed":
-        _show_last_evaluation(interview)
+        _show_last_decision(interview)
         show_report(interview["report"])
         st.button("Start a new interview", on_click=_reset, args=(key,))
-    elif interview["status"] == "needs_retry":
+    else:  # needs_retry
         st.warning(interview.get("error") or "The last step did not finish.")
         st.button("Retry", type="primary", on_click=_retry, args=(key, interview["thread_id"]))
-    else:
-        _show_last_evaluation(interview)
-        _show_question(key, interview)
 
 
+def _render_voice_stage(key: str, interview: dict) -> None:
+    st.markdown(FULL_SCREEN_CSS, unsafe_allow_html=True)
+    question = interview["question"]
+    audio_cache = st.session_state[f"{key}_audio"]
+    if question["question_id"] not in audio_cache:
+        audio_cache[question["question_id"]] = api_client.get_question_audio(interview["thread_id"],
+                                                                              question["question_id"])
+    event = render_interview_stage(
+        question_id=question["question_id"],
+        question_text=question["text"],
+        question_audio=audio_cache[question["question_id"]],
+        answer_state=st.session_state[f"{key}_answer_state"],
+        header=_stage_header(interview),
+        whisper_model=st.session_state[f"{key}_model"],
+        key=f"{key}_stage",
+    )
+    handled = st.session_state[f"{key}_handled"]
+    if event and event.get("event_id") not in handled:
+        handled.add(event["event_id"])
+        _handle_stage_event(key, interview, event)
+
+
+def _stage_header(interview: dict) -> dict:
+    question = interview["question"]
+    tags = [{"text": question["question_type"].replace("_", " "), "kind": ""},
+            {"text": question["difficulty"], "kind": ""}]
+    if question["is_follow_up"]:
+        tags.insert(0, {"text": "Follow-up", "kind": "follow-up"})
+    if question.get("project"):
+        tags.append({"text": f"Your project: {question['project']}", "kind": "project"})
+
+    decision_text = ""
+    decision = interview.get("last_decision")
+    if decision and decision["action"] in ("follow_up", "next_topic"):
+        who = "AI judgement" if decision["decided_by"] == "llm" else "Rule"
+        decision_text = f"{ACTION_LABELS[decision['action']]} ({who}): {decision['reason']}"
+
+    evaluation = interview.get("last_evaluation")
+    return {
+        "title": "AI Technical Interview",
+        "progress": f"Answered {interview['questions_answered']} · ~{interview['planned_questions']} planned",
+        "question_meta": question["topic"],
+        "finished": False,
+        "elapsed_seconds": interview["elapsed_minutes"] * 60,
+        "tags": tags,
+        "decision": decision_text,
+        "last_feedback": {"score": evaluation["overall_score"], "text": evaluation["feedback"]} if evaluation else None,
+    }
+
+
+def _handle_stage_event(key: str, interview: dict, event: dict) -> None:
+    thread_id, question_id = interview["thread_id"], interview["question"]["question_id"]
+    kind = event.get("type")
+
+    if kind == "audio":  # transcribe only; the candidate checks the text before submitting
+        try:
+            result = api_client.transcribe(thread_id, base64.b64decode(event["audio_b64"]), event.get("mime", ""),
+                                           st.session_state[f"{key}_model"])
+            st.session_state[f"{key}_answer_state"] = {
+                "event_id": event["event_id"], "status": "transcribed", "transcript": result["text"],
+                "seconds": result["processing_seconds"], "model": result["model"]}
+        except api_client.BackendError as error:
+            st.session_state[f"{key}_answer_state"] = {"event_id": event["event_id"], "status": "error",
+                                                       "message": _clean_error(error)}
+        st.rerun()
+
+    elif kind == "submit":
+        input_type = "audio" if event.get("source") == "voice" else "text"
+        try:
+            st.session_state[key] = api_client.submit_text_answer(thread_id, question_id, event["answer"], input_type)
+            st.session_state[f"{key}_answer_state"] = None
+        except api_client.BackendError as error:
+            if str(error).startswith("409"):  # already answered (another tab): show the real state
+                st.session_state[key] = api_client.get_interview(thread_id)
+                st.session_state[f"{key}_answer_state"] = None
+            else:
+                st.session_state[f"{key}_answer_state"] = {"event_id": event["event_id"], "status": "submit_failed",
+                                                           "message": _clean_error(error)}
+        st.rerun()
+
+    elif kind == "model":
+        st.session_state[f"{key}_model"] = event["model"] if event.get("model") in ("base", "small") else "base"
+        st.rerun()
+
+
+def _clean_error(error: Exception) -> str:
+    text = str(error)
+    return text.split(": ", 1)[1] if text[:3].isdigit() and ": " in text else text
+
+
+# ----------------------------------------------------------------- report screens
 def _show_progress(interview: dict):
     left, right = st.columns(2)
     left.metric("Answered", f"{interview['questions_answered']} / ~{interview['planned_questions']}")
@@ -98,37 +200,11 @@ def _show_progress(interview: dict):
     st.caption(f"Interview ID: `{interview['thread_id']}` (use it to continue later)")
 
 
-def _show_last_evaluation(interview: dict):
-    evaluation = interview.get("last_evaluation")
+def _show_last_decision(interview: dict):
     decision = interview.get("last_decision")
     if decision:
         source = "AI judgement" if decision["decided_by"] == "llm" else "rule"
         st.caption(f"Interviewer decision: **{ACTION_LABELS[decision['action']]}** ({source}): {decision['reason']}")
-    if evaluation:
-        with st.expander(f"Feedback on your last answer: {evaluation['overall_score']}/10"):
-            st.write(evaluation["feedback"])
-            if evaluation["missing_concepts"]:
-                st.write("Missed points:")
-                for point in evaluation["missing_concepts"]:
-                    st.write(f"- {point}")
-
-
-def _show_question(key: str, interview: dict):
-    question = interview["question"]
-    label = "Follow-up question" if question["is_follow_up"] else "Question"
-    st.subheader(f"{label} · {question['topic']}")
-    details = [question["question_type"].replace("_", " "), question["difficulty"]]
-    if question.get("project"):
-        details.append(f"about your project: {question['project']}")
-    st.caption(" · ".join(details))
-    st.markdown(f"### {question['text']}")
-    st.text_area("Your answer", key=f"{key}_answer_{question['question_id']}", height=200)
-    st.button("Submit answer", type="primary", on_click=_submit_answer,
-              args=(key, interview["thread_id"], question["question_id"]))
-    if question.get("sources"):
-        with st.expander("Documentation this question is based on"):
-            for source in question["sources"]:
-                st.write(f"- [{source['section']}]({source['url']})")
 
 
 def show_report(report: dict):

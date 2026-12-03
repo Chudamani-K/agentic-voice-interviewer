@@ -4,11 +4,21 @@ Endpoints are plain `def` (not async): the graph and PostgresSaver are
 synchronous, and FastAPI runs `def` endpoints in a thread pool.
 """
 
-from fastapi import APIRouter, HTTPException, Request
+from typing import Literal
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 
 from backend.config import AVAILABLE_TOPICS, DIFFICULTY_LEVELS
-from backend.schemas import InterviewReport, InterviewStatusResponse, StartInterviewRequest, TextAnswerRequest
+from backend.schemas import (
+    AudioAnswerResponse,
+    InterviewReport,
+    InterviewStatusResponse,
+    StartInterviewRequest,
+    TextAnswerRequest,
+    TranscriptionResult,
+)
 from backend.services import interview_service
+from backend.services.speech_to_text import SpeechToTextError
 from backend.services.interview_service import (
     AnswerConflictError,
     InterviewNotFoundError,
@@ -58,13 +68,68 @@ def get_interview(thread_id: str, request: Request):
 
 @router.post("/{thread_id}/answers/text", response_model=InterviewStatusResponse)
 def submit_text_answer(thread_id: str, body: TextAnswerRequest, request: Request):
-    """Submit a typed answer; resumes the graph and returns the next question or report."""
+    """Submit an answer as text: typed, or a (possibly corrected) transcript with input_type="audio".
+    Resumes the graph and returns the next question or the report."""
     try:
-        return interview_service.submit_answer(_graph(request), thread_id, body.question_id, body.answer, "text")
+        return interview_service.submit_answer(_graph(request), thread_id, body.question_id, body.answer,
+                                               body.input_type)
     except InterviewNotFoundError as error:
         raise HTTPException(404, "Interview not found") from error
     except AnswerConflictError as error:
         raise HTTPException(409, str(error)) from error
+
+
+# ---------------------------------------------------------------------------
+# Voice
+# ---------------------------------------------------------------------------
+MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 minutes of compressed speech
+
+
+def _read_audio(file: UploadFile) -> bytes:
+    audio = file.file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "The recording is too large (max 10 MB).")
+    return audio
+
+
+@router.get("/{thread_id}/questions/{question_id}/audio")
+def get_question_audio(thread_id: str, question_id: str, request: Request):
+    """The question spoken by Edge TTS (MP3). 204 when TTS is unavailable: show the text instead."""
+    try:
+        audio = interview_service.question_audio(_graph(request), thread_id, question_id)
+    except InterviewNotFoundError as error:
+        raise HTTPException(404, "Interview or question not found") from error
+    if audio is None:
+        return Response(status_code=204)
+    return Response(content=audio, media_type="audio/mpeg")
+
+
+@router.post("/{thread_id}/transcribe", response_model=TranscriptionResult)
+def transcribe(thread_id: str, request: Request, file: UploadFile = File(...),
+               model: Literal["base", "small"] | None = Form(None)):
+    """Transcribe a recorded answer without submitting it (so the candidate can check it)."""
+    try:
+        return interview_service.transcribe_answer(_graph(request), thread_id, _read_audio(file), model)
+    except InterviewNotFoundError as error:
+        raise HTTPException(404, "Interview not found") from error
+    except SpeechToTextError as error:
+        raise HTTPException(422, f"{error} You can type your answer instead.") from error
+
+
+@router.post("/{thread_id}/answers/audio", response_model=AudioAnswerResponse)
+def submit_audio_answer(thread_id: str, request: Request, file: UploadFile = File(...),
+                        question_id: str = Form(...), model: Literal["base", "small"] | None = Form(None)):
+    """Transcribe a recorded answer and submit the transcript in one step."""
+    try:
+        transcription, status = interview_service.submit_audio_answer(
+            _graph(request), thread_id, question_id, _read_audio(file), model)
+    except InterviewNotFoundError as error:
+        raise HTTPException(404, "Interview not found") from error
+    except AnswerConflictError as error:
+        raise HTTPException(409, str(error)) from error
+    except SpeechToTextError as error:
+        raise HTTPException(422, f"{error} You can type your answer instead.") from error
+    return AudioAnswerResponse(transcription=transcription, interview=status)
 
 
 @router.post("/{thread_id}/retry", response_model=InterviewStatusResponse)

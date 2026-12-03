@@ -2,19 +2,24 @@
 
 The API layer calls these functions; they start the graph, resume it with an
 answer, and turn the checkpointed graph state into API responses.
-In Phase 7 this is also where audio is transcribed before resuming the graph.
+
+Voice lives here, OUTSIDE the graph: questions are turned into speech on request,
+and recorded answers are transcribed before the graph is resumed with plain text.
+The graph only ever sees text, so voice and typed answers follow the same workflow.
 """
 
 import logging
 import threading
 import time
 import uuid
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 
 from langgraph.types import Command
 
+from backend.config import get_settings
 from backend.database import repository
-from backend.schemas import InterviewStatusResponse, StartInterviewRequest
+from backend.schemas import InterviewStatusResponse, StartInterviewRequest, TranscriptionResult
+from backend.services import speech_to_text, text_to_speech
 from backend.services.llm_service import AllProvidersFailedError
 from backend.tools import resume_tools
 
@@ -63,7 +68,7 @@ def start_interview(graph, request: StartInterviewRequest) -> InterviewStatusRes
     # Runs planner + first question, then stops at interrupt() in await_answer.
     error = _run_graph(graph, initial_state, thread_id)
     logger.info("interview_started thread_id=%s duration_ms=%d", thread_id, (time.perf_counter() - started) * 1000)
-    return get_status(graph, thread_id, error)
+    return _status_with_audio_prefetch(graph, thread_id, error)
 
 
 def _resume_mode_state(request: StartInterviewRequest) -> dict:
@@ -109,7 +114,99 @@ def submit_answer(graph, thread_id: str, question_id: str, answer: str, input_ty
             thread_id,
         )
         logger.info("turn_completed thread_id=%s turn_latency_ms=%d", thread_id, (time.perf_counter() - started) * 1000)
-    return get_status(graph, thread_id, error)
+    return _status_with_audio_prefetch(graph, thread_id, error)
+
+
+# ---------------------------------------------------------------------------
+# Voice
+# ---------------------------------------------------------------------------
+_audio_cache: OrderedDict[str, bytes] = OrderedDict()  # question_id -> MP3 (small LRU)
+AUDIO_CACHE_SIZE = 64
+
+
+_audio_in_progress: dict[str, threading.Event] = {}  # question_id -> set when synthesis finished
+_audio_lock = threading.Lock()
+
+
+def question_audio(graph, thread_id: str, question_id: str) -> bytes | None:
+    """Spoken version of a question (Edge TTS). None if TTS is unavailable.
+
+    Usually already prepared in the background (prefetch_question_audio) while the
+    frontend was rendering the question, so this returns immediately.
+    """
+    question = _find_question(graph, thread_id, question_id)
+    return _synthesize_once(question_id, question["text"])
+
+
+def prefetch_question_audio(status: InterviewStatusResponse) -> None:
+    """Start generating the pending question's audio in a background thread."""
+    if status.question is not None:
+        threading.Thread(target=_synthesize_once, args=(status.question.question_id, status.question.text),
+                         daemon=True).start()
+
+
+def _synthesize_once(question_id: str, text: str) -> bytes | None:
+    """Synthesize each question at most once, even if requested twice at the same time."""
+    with _audio_lock:
+        if question_id in _audio_cache:
+            _audio_cache.move_to_end(question_id)
+            return _audio_cache[question_id]
+        event = _audio_in_progress.get(question_id)
+        owner = event is None
+        if owner:
+            event = _audio_in_progress[question_id] = threading.Event()
+    if not owner:  # another thread is already synthesizing this question
+        event.wait(timeout=30)
+        return _audio_cache.get(question_id)
+
+    audio = text_to_speech.synthesize_speech(text)
+    with _audio_lock:
+        if audio:
+            _audio_cache[question_id] = audio
+            if len(_audio_cache) > AUDIO_CACHE_SIZE:
+                _audio_cache.popitem(last=False)
+        _audio_in_progress.pop(question_id, None)
+    event.set()
+    return audio
+
+
+def transcribe_answer(graph, thread_id: str, audio: bytes, model_size: str | None = None) -> TranscriptionResult:
+    """Transcribe a recorded answer for the interview's current question (does not submit it)."""
+    snapshot = graph.get_state(_config(thread_id))
+    if not snapshot.values:
+        raise InterviewNotFoundError(thread_id)
+    question = snapshot.values.get("current_question") or {}
+    context = f"Topic: {question.get('topic', '')}. Concept: {question.get('concept', '')}."
+    return speech_to_text.transcribe(audio, model_size, context=context)
+
+
+def submit_audio_answer(graph, thread_id: str, question_id: str, audio: bytes,
+                        model_size: str | None = None) -> tuple[TranscriptionResult, InterviewStatusResponse]:
+    """Transcribe the recording, then resume the graph with the transcript (input_type="audio")."""
+    _check_pending(graph, thread_id, question_id)  # fail fast before spending time on transcription
+    transcription = transcribe_answer(graph, thread_id, audio, model_size)
+    return transcription, submit_answer(graph, thread_id, question_id, transcription.text, "audio")
+
+
+def _check_pending(graph, thread_id: str, question_id: str) -> None:
+    snapshot = graph.get_state(_config(thread_id))
+    if not snapshot.values:
+        raise InterviewNotFoundError(thread_id)
+    pending = _pending_question(snapshot)
+    if pending is None or pending["question_id"] != question_id:
+        raise AnswerConflictError("This question is not waiting for an answer.")
+
+
+def _find_question(graph, thread_id: str, question_id: str) -> dict:
+    """The pending question or an already answered one of this interview."""
+    state = graph.get_state(_config(thread_id)).values
+    if not state:
+        raise InterviewNotFoundError(thread_id)
+    candidates = [state.get("current_question") or {}] + [record["question"] for record in state.get("qa_history", [])]
+    for question in candidates:
+        if question.get("question_id") == question_id:
+            return question
+    raise InterviewNotFoundError(f"question {question_id}")
 
 
 def retry_interview(graph, thread_id: str) -> InterviewStatusResponse:
@@ -125,7 +222,14 @@ def retry_interview(graph, thread_id: str) -> InterviewStatusResponse:
         error = None
         if snapshot.next and _pending_question(snapshot) is None:
             error = _run_graph(graph, None, thread_id)
-    return get_status(graph, thread_id, error)
+    return _status_with_audio_prefetch(graph, thread_id, error)
+
+
+def _status_with_audio_prefetch(graph, thread_id: str, error: str | None) -> InterviewStatusResponse:
+    status = get_status(graph, thread_id, error)
+    if get_settings().prefetch_question_audio:
+        prefetch_question_audio(status)
+    return status
 
 
 def _run_graph(graph, graph_input, thread_id: str) -> str | None:

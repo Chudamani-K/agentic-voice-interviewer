@@ -9,6 +9,8 @@ import os
 # Must be set before backend settings are first loaded.
 os.environ["POSTGRES_DB"] = "voice_interviewer_test"
 os.environ["LLM_RETRY_BACKOFF_SECONDS"] = "0"
+os.environ["PRELOAD_WHISPER"] = "false"
+os.environ["PREFETCH_QUESTION_AUDIO"] = "false"  # no Edge TTS network calls in unit tests
 
 import pytest  # noqa: E402
 

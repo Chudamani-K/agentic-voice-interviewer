@@ -14,7 +14,8 @@ Why one component for avatar, audio and microphone:
   recording state do not flicker or restart.
 
 Data flow:
-    Python -> component (args): question, its TTS audio, the latest transcription result
+    Python -> component (args): question, its TTS audio, progress / follow-up / feedback
+              labels (header), and the result of the last browser event (answer_state)
     component -> Python (return value): one event at a time, e.g.
         {"event_id": "...", "type": "audio", "audio_b64": "...", "mime": "audio/webm"}
         {"event_id": "...", "type": "submit", "answer": "...", "source": "voice" | "typed"}
@@ -45,9 +46,12 @@ def render_interview_stage(
     question_audio: MP3 from Edge TTS, or None (the avatar stays silent and the
         question is still shown as text).
     answer_state: what Python knows about the current answer, e.g.
-        {"event_id": ..., "status": "transcribed", "transcript": ..., "seconds": 1.2}
-        or {"event_id": ..., "status": "error", "message": ...}.
-    header: small labels for the top bar, e.g. {"title": ..., "progress": "Question 1 of 3"}.
+        {"event_id": ..., "status": "transcribed", "transcript": ..., "seconds": 1.2, "model": "base"},
+        {"event_id": ..., "status": "error", "message": ...} (transcription failed) or
+        {"event_id": ..., "status": "submit_failed", "message": ...} (answer not accepted).
+    header: labels, e.g. {"title", "progress", "question_meta", "finished", "elapsed_seconds",
+        "tags": [{"text", "kind": "follow-up" | "project" | ""}], "decision": str,
+        "last_feedback": {"score", "text"}}.
     """
     audio_b64 = base64.b64encode(question_audio).decode("ascii") if question_audio else None
     return _interview_stage(

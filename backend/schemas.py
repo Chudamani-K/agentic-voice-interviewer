@@ -190,6 +190,7 @@ class TranscriptionResult(BaseModel):
     language: str
     audio_seconds: float  # length of the recording
     processing_seconds: float  # how long transcription took on this machine
+    model: str = "base"
 
 
 # ---------------------------------------------------------------------------
@@ -215,6 +216,8 @@ class ResumeUploadResponse(BaseModel):
 class TextAnswerRequest(BaseModel):
     question_id: str
     answer: str
+    # "audio" = spoken and transcribed (possibly corrected by the candidate before submitting)
+    input_type: Literal["text", "audio"] = "text"
 
 
 class QuestionOut(BaseModel):
@@ -250,3 +253,8 @@ class InterviewStatusResponse(BaseModel):
     last_decision: ManagerDecision | None = None  # what the Manager decided after the last answer, and why
     report: InterviewReport | None = None
     error: str | None = None  # set when status is needs_retry
+
+
+class AudioAnswerResponse(BaseModel):
+    transcription: TranscriptionResult
+    interview: InterviewStatusResponse

@@ -1,4 +1,4 @@
-"""Topic-based interview page (typed answers; voice comes in Phase 7)."""
+"""Topic-based interview page (voice or typed answers)."""
 
 import api_client
 import streamlit as st
@@ -6,9 +6,10 @@ from components import interview_ui
 
 KEY = "topic_interview"
 
-st.set_page_config(page_title="Topic Interview", page_icon="📝")
-st.title("Topic-based interview")
+st.set_page_config(page_title="Topic Interview", page_icon="📝", layout="wide")
 interview_ui.init_state(KEY)
+if not interview_ui.stage_active(KEY):  # the voice stage uses the whole screen
+    st.title("Topic-based interview")
 
 
 def start_interview():

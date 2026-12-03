@@ -135,7 +135,9 @@
     <section class="panel">
       <div class="question-card">
         <div class="label">Question <span id="questionMeta"></span></div>
+        <div class="tags" id="questionTags"></div>
         <p id="questionText">Loading question…</p>
+        <p class="decision" id="decisionText"></p>
         <button class="link" id="replayBtn" title="Hear the question again">↻ Replay question</button>
       </div>
 
@@ -147,9 +149,10 @@
         </div>
 
         <div class="answer-body">
+          <div class="last-feedback" id="lastFeedback"></div>
           <p class="hint" id="answerHint">Press the microphone and answer out loud. Press it again when you are done.</p>
           <p class="rec-msg"><span class="rec-dot"></span>Listening… answer out loud, then press the microphone again to stop.</p>
-          <p class="done-msg">All questions answered. Press “Restart demo” to try again.</p>
+          <p class="done-msg">All questions answered. Preparing your report…</p>
 
           <div class="processing" id="processingBox"><div class="spinner"></div><span id="processingText">Transcribing…</span></div>
 
@@ -193,7 +196,6 @@
     </div>
     <div class="dock-side right">
       <button class="btn ghost" id="typeBtn">⌨ Type instead</button>
-      <button class="btn primary" id="restartBtn">Restart demo</button>
     </div>
   </footer>
 </div>

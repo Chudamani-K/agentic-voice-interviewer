@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     whisper_model: str = "base"  # "base" (faster) or "small" (more accurate)
     whisper_compute_type: str = "int8"  # int8 = fast CPU inference
     whisper_beam_size: int = 1  # 1 = greedy decoding, fastest on CPU
+    preload_whisper: bool = True  # load the Whisper model at API startup
+    prefetch_question_audio: bool = True  # generate each new question's speech in the background
 
     backend_url: str = "http://localhost:8000"
     log_level: str = "INFO"
