@@ -7,14 +7,16 @@ Step 2: review what was found, pick the duration, start.
 
 import api_client
 import streamlit as st
-from components import interview_ui
+from components import interview_ui, theme
 
 KEY = "resume_interview"
 
 st.set_page_config(page_title="Resume Interview", page_icon="📄", layout="wide")
 interview_ui.init_state(KEY)
 if not interview_ui.stage_active(KEY):  # the voice stage uses the whole screen
+    theme.apply_theme()
     st.title("Resume-based interview")
+    st.markdown('<p class="hero-sub">Upload your resume (and optionally a job description). Ava finds the gaps and asks about your real projects.</p>', unsafe_allow_html=True)
 st.session_state.setdefault("resume_upload", None)
 
 

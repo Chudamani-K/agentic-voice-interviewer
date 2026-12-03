@@ -1,0 +1,14 @@
+# Dark theme for every page, matching the interview stage (frontend/components/interview_stage/stage.css).
+[theme]
+base = "dark"
+primaryColor = "#6366f1"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#121933"
+textColor = "#e8ebff"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

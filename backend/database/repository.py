@@ -160,6 +160,28 @@ def get_interview_history(candidate_id: str, limit: int = 20) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def get_interview_detail(candidate_id: str, interview_id: str) -> dict | None:
+    """One interview with its report and every question, answer and evaluation (in order)."""
+    with get_pool().connection() as conn:
+        interview = conn.execute(
+            """SELECT interview_id, mode, topics, difficulty, duration_minutes, started_at, completed_at,
+                      overall_score, report
+               FROM interviews WHERE interview_id = %s AND candidate_id = %s""",
+            (interview_id, candidate_id),
+        ).fetchone()
+        if interview is None:
+            return None
+        questions = conn.execute(
+            """SELECT q.question_id, q.topic, q.concept, q.question_type, q.difficulty, q.is_follow_up,
+                      q.question_text, e.answer_text, e.input_type, e.overall_score, e.scores,
+                      e.missing_concepts, e.feedback
+               FROM questions q LEFT JOIN evaluations e USING (question_id)
+               WHERE q.interview_id = %s ORDER BY q.asked_at""",
+            (interview_id,),
+        ).fetchall()
+    return {**dict(interview), "questions": [dict(row) for row in questions]}
+
+
 def get_topic_score_trend(candidate_id: str) -> list[dict]:
     """All topic scores of a candidate in time order (for progress charts)."""
     with get_pool().connection() as conn:

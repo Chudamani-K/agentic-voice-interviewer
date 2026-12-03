@@ -2,14 +2,16 @@
 
 import api_client
 import streamlit as st
-from components import interview_ui
+from components import interview_ui, theme
 
 KEY = "topic_interview"
 
 st.set_page_config(page_title="Topic Interview", page_icon="📝", layout="wide")
 interview_ui.init_state(KEY)
 if not interview_ui.stage_active(KEY):  # the voice stage uses the whole screen
+    theme.apply_theme()
     st.title("Topic-based interview")
+    st.markdown('<p class="hero-sub">Pick the topics, difficulty and length. Ava plans the interview, asks out loud and adapts to your answers.</p>', unsafe_allow_html=True)
 
 
 def start_interview():

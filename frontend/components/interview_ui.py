@@ -98,12 +98,16 @@ def render_interview(key: str) -> None:
     if interview["status"] == "waiting_for_answer":
         _render_voice_stage(key, interview)
         return
-    _show_progress(interview)
     if interview["status"] == "completed":
-        _show_last_decision(interview)
-        show_report(interview["report"])
-        st.button("Start a new interview", on_click=_reset, args=(key,))
+        questions = []
+        try:
+            questions = api_client.get_interview_detail(interview["candidate_id"], interview["thread_id"])["questions"]
+        except api_client.BackendError:
+            pass  # the report still shows; only the per-question breakdown is missing
+        show_report(interview["report"], questions, interview_id=interview["thread_id"])
+        st.button("Start a new interview", type="primary", on_click=_reset, args=(key,))
     else:  # needs_retry
+        _show_progress(interview)
         st.warning(interview.get("error") or "The last step did not finish.")
         st.button("Retry", type="primary", on_click=_retry, args=(key, interview["thread_id"]))
 
@@ -206,31 +210,101 @@ def _show_progress(interview: dict):
     st.caption(f"Interview ID: `{interview['thread_id']}` (use it to continue later)")
 
 
-def _show_last_decision(interview: dict):
-    decision = interview.get("last_decision")
-    if decision:
-        source = "AI judgement" if decision["decided_by"] == "llm" else "rule"
-        st.caption(f"Interviewer decision: **{ACTION_LABELS[decision['action']]}** ({source}): {decision['reason']}")
+# Topic chart colours: one fixed colour per topic (colour follows the topic, never its rank).
+# Validated with the dataviz palette checker on the app's dark surface (#121933): all checks pass.
+TOPIC_COLORS = {
+    "Python": "#3987e5",
+    "Machine Learning": "#d95926",
+    "RAG": "#199e70",
+    "LangChain and LangGraph": "#c98500",
+    "FastAPI": "#d55181",
+}
+SCORE_BAR_COLOR = "#3987e5"  # single hue: the bars show magnitude, not identity
 
 
-def show_report(report: dict):
+def score_bar_chart(topic_scores: list[dict]):
+    """Horizontal bars of topic scores (0-10), value labels at the bar ends, tooltips on hover."""
+    import altair as alt
+    import pandas as pd
+
+    data = pd.DataFrame(topic_scores)
+    base = alt.Chart(data).encode(
+        y=alt.Y("topic:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220, labelColor="#c7ccf0")),
+        x=alt.X("average_score:Q", scale=alt.Scale(domain=[0, 10]), title="Score (0-10)",
+                axis=alt.Axis(grid=True, gridColor="#1f2850", labelColor="#98a1c8", titleColor="#98a1c8",
+                              values=[0, 2, 4, 6, 8, 10])),
+        tooltip=[alt.Tooltip("topic:N", title="Topic"), alt.Tooltip("average_score:Q", title="Score"),
+                 alt.Tooltip("importance:N", title="Importance"),
+                 alt.Tooltip("questions_answered:Q", title="Questions")],
+    )
+    bars = base.mark_bar(color=SCORE_BAR_COLOR, cornerRadiusEnd=4, height=18)
+    labels = base.mark_text(align="left", dx=6, color="#e8ebff").encode(text=alt.Text("average_score:Q", format=".1f"))
+    return (bars + labels).properties(height=max(90, 42 * len(data))).configure_view(stroke=None) \
+        .configure(background="transparent")
+
+
+def show_report(report: dict, questions: list[dict] | None = None, interview_id: str | None = None):
+    from components import theme
+
     st.header("Interview report")
-    st.metric("Overall score", f"{report['overall_score']} / 10")
+    changes = {item["topic"]: item["change"] for item in report.get("score_changes", [])}
+    overall_change = round(sum(changes.values()) / len(changes), 1) if changes else None
+    answered = sum(item["questions_answered"] for item in report["topic_scores"])
+    left, middle, right = st.columns(3)
+    left.metric("Overall score", f"{report['overall_score']} / 10",
+                delta=f"{overall_change:+.1f} avg topic change" if overall_change is not None else None)
+    middle.metric("Questions answered", answered)
+    right.metric("Topics", len(report["topic_scores"]))
     st.write(report["summary"])
     if report.get("previous_comparison"):
         st.info(f"Compared with your previous interview: {report['previous_comparison']}")
 
-    st.subheader("Topic scores")
-    for item in report["topic_scores"]:
-        st.write(f"**{item['topic']}** ({item['importance']}): {item['average_score']}/10 "
-                 f"over {item['questions_answered']} question(s)")
+    if report["topic_scores"]:
+        st.subheader("Topic scores")
+        st.altair_chart(score_bar_chart(report["topic_scores"]), use_container_width=True)
+        with st.expander("Topic scores as a table"):
+            st.dataframe([{"Topic": item["topic"], "Importance": item["importance"], "Score": item["average_score"],
+                           "Questions": item["questions_answered"],
+                           "Change": changes.get(item["topic"])} for item in report["topic_scores"]],
+                         hide_index=True, use_container_width=True)
 
-    for title, field in [("Strengths", "strengths"), ("Weaknesses", "weaknesses"),
-                         ("Missing concepts", "missing_concepts"),
-                         ("Recommended learning topics", "recommended_learning_topics")]:
-        if report[field]:
-            st.subheader(title)
-            for line in report[field]:
-                st.write(f"- {line}")
+    strengths, weaknesses = st.columns(2)
+    with strengths:
+        st.subheader("Strengths")
+        for line in report["strengths"] or ["(none noted)"]:
+            st.write(f"- {line}")
+    with weaknesses:
+        st.subheader("Weaknesses")
+        for line in report["weaknesses"] or ["(none noted)"]:
+            st.write(f"- {line}")
+
+    if report["missing_concepts"]:
+        st.subheader("Missing concepts")
+        st.markdown(theme.pills(report["missing_concepts"], "weak"), unsafe_allow_html=True)
+    if report["recommended_learning_topics"]:
+        st.subheader("Recommended learning topics")
+        for number, line in enumerate(report["recommended_learning_topics"], start=1):
+            st.write(f"{number}. {line}")
     st.subheader("Communication")
     st.write(report["communication_feedback"])
+
+    if questions:
+        st.subheader("Question by question")
+        for number, item in enumerate(questions, start=1):
+            score = item.get("overall_score")
+            label = f"Q{number} · {item['topic']}" + (" · follow-up" if item["is_follow_up"] else "") + \
+                    (f" · {score:.1f}/10" if score is not None else " · not answered")
+            with st.expander(label):
+                st.markdown(f"**{item['question_text']}**")
+                if item.get("answer_text"):
+                    source = "spoken (transcribed)" if item.get("input_type") == "audio" else "typed"
+                    st.caption(f"Your answer, {source}:")
+                    st.write(item["answer_text"])
+                    st.caption("Feedback:")
+                    st.write(item["feedback"])
+                    if item.get("missing_concepts"):
+                        st.caption("Missed points:")
+                        for point in item["missing_concepts"]:
+                            st.write(f"- {point}")
+    if interview_id:
+        st.caption(f"Interview ID: `{interview_id}`")

@@ -206,6 +206,13 @@ def test_history_api(graph, fake_llm, db_pool):
     with TestClient(app) as client:
         interviews = client.get(f"/candidates/{candidate}/interviews").json()
         progress = client.get(f"/candidates/{candidate}/progress").json()
+        detail = client.get(f"/candidates/{candidate}/interviews/{interviews[0]['interview_id']}").json()
+        other = client.get(f"/candidates/someone-else/interviews/{interviews[0]['interview_id']}")
     set_pool(db_pool)
     assert len(interviews) == 1 and interviews[0]["overall_score"] is not None
     assert progress["previous_interviews"] == 1 and progress["topic_score_trend"][0]["topic"] == "Python"
+    assert detail["report"]["overall_score"] == interviews[0]["overall_score"]
+    assert len(detail["questions"]) == interviews[0]["answers"]
+    first = detail["questions"][0]
+    assert first["question_text"] and first["answer_text"] and first["feedback"] == "test feedback"
+    assert other.status_code == 404  # another candidate cannot open it

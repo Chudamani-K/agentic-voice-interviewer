@@ -1,6 +1,7 @@
 """Small wrapper around the FastAPI backend so pages don't repeat HTTP code."""
 
 import os
+from urllib.parse import quote
 
 import requests
 
@@ -28,8 +29,8 @@ def _request(method: str, path: str, **kwargs) -> dict:
 
 def health() -> bool:
     try:
-        return _request("GET", "/health").get("status") == "ok"
-    except BackendError:
+        return requests.get(f"{BACKEND_URL}/health", timeout=3).json().get("status") == "ok"
+    except (requests.RequestException, ValueError):
         return False
 
 
@@ -76,6 +77,18 @@ def get_interview(thread_id: str) -> dict:
 def submit_text_answer(thread_id: str, question_id: str, answer: str, input_type: str = "text") -> dict:
     return _request("POST", f"/interviews/{thread_id}/answers/text",
                     json={"question_id": question_id, "answer": answer, "input_type": input_type})
+
+
+def get_history(candidate_id: str) -> list[dict]:
+    return _request("GET", f"/candidates/{quote(candidate_id, safe='')}/interviews")
+
+
+def get_progress(candidate_id: str) -> dict:
+    return _request("GET", f"/candidates/{quote(candidate_id, safe='')}/progress")
+
+
+def get_interview_detail(candidate_id: str, interview_id: str) -> dict:
+    return _request("GET", f"/candidates/{quote(candidate_id, safe='')}/interviews/{interview_id}")
 
 
 def retry(thread_id: str) -> dict:

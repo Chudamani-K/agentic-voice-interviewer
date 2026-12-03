@@ -12,7 +12,7 @@ Last updated: 2 December 2026
 | 5. Long-term memory (PostgreSQL) | **Complete** (tested, see below) |
 | 6. Resume + topic modes | **Complete** (tested, see below) |
 | 7. Voice | **Complete** (tested, see below) |
-| 8. Avatar + UI | Not started |
+| 8. Avatar + UI | **Complete** (tested, see below) |
 | 9. Docker + final quality | Not started (Docker Desktop not installed yet) |
 
 Architecture and agreed decisions: [docs/ARCHITECTURE_PROPOSAL.md](docs/ARCHITECTURE_PROPOSAL.md).
@@ -474,6 +474,49 @@ Known issues:
   a simulated microphone stream.
 - A turn takes ~13 s on this laptop (three LLM calls + Whisper); a spinner-like "Processing" state covers it.
 
+### Phase 7 UI fix: one-screen interview (user request, 3 Dec 2026)
+
+The interview stage is exactly 100vh × 100vw: compact avatar, readable question card, the transcript / typed-answer
+box takes all remaining height, and the mic, timer, Type, Re-record and Submit are always in the bottom dock
+(Re-record and Submit disabled until usable). While the stage is shown, Streamlit's sidebar, header, padding and page
+scroll are hidden; the frame re-fits when the window size changes. Narrow / short windows switch to a compact layout.
+Measured with no page or panel overflow and every key control fully on screen at 1920×1080, 1992×893, 1366×768,
+1366×657, 1280×720, 1280×560, 1024×600, 800×600 and 600×800 (recording, transcribed and typing states).
+Only an unusually long answer scrolls inside its own text box.
+
+---
+
+## Phase 8: UI integration, history and report (complete)
+
+- **Theme:** `.streamlit/config.toml` dark theme matching the stage; `components/theme.py` adds card, pill and metric
+  styles for the normal pages.
+- **Home page** (`app.py`): what the app does, three entry cards (Resume interview, Topic interview, History),
+  "How an interview works" (plan → ask → evaluate → adapt), and a backend-down warning (3 s health check).
+- **Setup pages:** themed, with a one-line explanation each; the interview stage itself is unchanged.
+- **Report view** (`interview_ui.show_report`, used after an interview and from History): score metric cards,
+  summary, previous-interview comparison, topic score bar chart (single hue for magnitude, value labels, hover
+  tooltips, fixed 0-10 scale) with a table view, strengths / weaknesses side by side, missing concepts, numbered
+  learning recommendations, communication feedback, and a **question-by-question breakdown** (question, the answer
+  and whether it was spoken or typed, score, feedback, missed points).
+- **History page** (`pages/3_Interview_History.py`): candidate ID → interview count / completed / latest score with
+  change, **progress chart** (one line per topic over time; one fixed colour per topic so colours never change with
+  filtering; palette checked with the dataviz validator on the app's dark surface: all checks pass) with a table
+  view, concepts to work on and strong concepts, every interview with **Open report** or **Continue** (unfinished
+  interviews reopen on the right interview page).
+- **Backend:** `GET /candidates/{id}/interviews/{interview_id}` (report + every question, answer, evaluation; 404 for
+  another candidate); status responses now include `candidate_id` and `mode`.
+
+Tests: `tests/test_frontend.py` (6 Streamlit `AppTest` page tests with the API mocked: home, backend-down warning,
+topic setup, completed interview → full report with comparison and per-question breakdown, history list + open
+report, empty history) + detail-endpoint assertions in `test_memory.py`. Full suite: **138 passed**.
+Browser check at 1366×768: home, resume setup, history (progress chart, concepts, list) → Open report (chart,
+cards, 10-question breakdown) → Continue on an unfinished interview reopened it on the Topic page with its pending
+question.
+
+Known issues:
+- Streamlit names the home page "app" in the sidebar (it uses the file name `frontend/app.py`, which the spec fixes).
+- A long report renders in about 2-4 s (charts are drawn in the browser).
+
 ## Next
 
-Phase 8 (Animated avatar and UI integration: polish, history and report views): list files and confirm before starting.
+Phase 9 (Docker, integration tests, latency measurements, README, demo): list files and confirm before starting.

@@ -290,6 +290,8 @@ def get_status(graph, thread_id: str, error: str | None = None) -> InterviewStat
 
     return InterviewStatusResponse(
         thread_id=thread_id,
+        candidate_id=state.get("candidate_id", ""),
+        mode=state.get("mode", "topic"),
         status=status,
         question=question,
         questions_answered=len(history),

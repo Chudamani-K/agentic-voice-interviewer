@@ -240,6 +240,8 @@ class LastEvaluationOut(BaseModel):
 
 class InterviewStatusResponse(BaseModel):
     thread_id: str
+    candidate_id: str = ""
+    mode: str = "topic"
     # waiting_for_answer: a question is pending
     # needs_retry: a step failed (e.g. all LLM providers down); POST /retry continues it
     # completed: report is ready
