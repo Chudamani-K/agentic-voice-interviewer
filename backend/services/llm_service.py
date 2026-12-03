@@ -24,6 +24,7 @@ classification (never retry a bad key) and a log line for every attempt.
 
 import logging
 import time
+from collections import deque
 from typing import Any, TypeVar
 
 from langchain_core.messages import BaseMessage, HumanMessage
@@ -256,9 +257,14 @@ def generate_structured(
 
 
 def _log_attempt(agent, provider, attempt, started, outcome, usage=None, error=None):
-    """One log line per attempt. Never logs prompts, keys or candidate data."""
+    """One log line per attempt, plus an in-memory record for /metrics.
+    Never logs prompts, keys or candidate data."""
     duration_ms = int((time.perf_counter() - started) * 1000)
     usage = usage or {}
+    _call_records.append({
+        "agent": agent, "provider": provider, "outcome": outcome, "duration_ms": duration_ms,
+        "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
+    })
     logger.info(
         "llm_call agent=%s provider=%s attempt=%d outcome=%s duration_ms=%d "
         "input_tokens=%s output_tokens=%s%s",
@@ -266,3 +272,41 @@ def _log_attempt(agent, provider, attempt, started, outcome, usage=None, error=N
         usage.get("input_tokens", "n/a"), usage.get("output_tokens", "n/a"),
         f" error={type(error).__name__}: {str(error)[:200]}" if error else "",
     )
+
+
+# ---------------------------------------------------------------------------
+# Usage statistics (observability): the last few thousand attempts, in memory
+# ---------------------------------------------------------------------------
+_call_records: deque[dict] = deque(maxlen=5000)
+
+
+def usage_summary() -> dict:
+    """Per agent and per provider: calls, failures, average/max duration and tokens (when reported)."""
+
+    def summarize(records: list[dict]) -> dict:
+        successes = [record for record in records if record["outcome"] == "success"]
+        durations = [record["duration_ms"] for record in successes]
+        tokens_in = [record["input_tokens"] for record in successes if record["input_tokens"] is not None]
+        tokens_out = [record["output_tokens"] for record in successes if record["output_tokens"] is not None]
+        return {
+            "calls": len(successes),
+            "failed_attempts": len(records) - len(successes),
+            "avg_ms": round(sum(durations) / len(durations)) if durations else None,
+            "max_ms": max(durations) if durations else None,
+            "input_tokens": sum(tokens_in),
+            "output_tokens": sum(tokens_out),
+            "calls_without_token_report": len(successes) - len(tokens_in),
+        }
+
+    records = list(_call_records)
+    return {
+        "total": summarize(records),
+        "by_agent": {agent: summarize([r for r in records if r["agent"] == agent])
+                     for agent in sorted({r["agent"] for r in records})},
+        "by_provider": {provider: summarize([r for r in records if r["provider"] == provider])
+                        for provider in sorted({r["provider"] for r in records})},
+    }
+
+
+def reset_usage() -> None:
+    _call_records.clear()

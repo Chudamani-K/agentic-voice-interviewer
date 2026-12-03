@@ -187,3 +187,21 @@ def test_live_fallback_from_broken_gemini_to_groq():
         GeneratedQuestion, "live_fallback_test", providers=[("gemini", broken_gemini), ("groq", groq)],
     )
     assert isinstance(result, GeneratedQuestion)
+
+
+def test_usage_summary_counts_calls_failures_and_tokens():
+    llm_service.reset_usage()
+
+    class WithUsage(ScriptedChatModel):
+        def invoke(self, messages):
+            result = super().invoke(messages)
+            result["raw"] = type("Raw", (), {"usage_metadata": {"input_tokens": 120, "output_tokens": 30}})()
+            return result
+
+    providers = [("gemini", ScriptedChatModel([ProviderError(401)])), ("groq", WithUsage([VALID]))]
+    generate_structured(MESSAGES, GeneratedQuestion, "planner", providers=providers)
+    summary = llm_service.usage_summary()
+    assert summary["by_provider"]["gemini"] == {**summary["by_provider"]["gemini"], "calls": 0, "failed_attempts": 1}
+    assert summary["by_provider"]["groq"]["calls"] == 1
+    assert summary["by_agent"]["planner"]["input_tokens"] == 120
+    assert summary["by_agent"]["planner"]["output_tokens"] == 30

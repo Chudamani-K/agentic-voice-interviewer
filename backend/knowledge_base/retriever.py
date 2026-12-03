@@ -12,6 +12,7 @@ from functools import lru_cache
 from backend.config import get_settings
 from backend.knowledge_base.embeddings import embed_query
 from backend.knowledge_base.ingestion import collection_name, get_chroma_client
+from backend.services import metrics
 
 logger = logging.getLogger("retriever")
 
@@ -40,5 +41,7 @@ def search(query: str, topic: str | None = None, k: int | None = None, collectio
         {"text": text, "score": round(1 - distance, 4), **metadata}
         for text, distance, metadata in zip(result["documents"][0], result["distances"][0], result["metadatas"][0])
     ]
-    logger.info("retrieval topic=%s k=%d duration_ms=%d", topic, k, (time.perf_counter() - started) * 1000)
+    duration_ms = (time.perf_counter() - started) * 1000
+    metrics.record("retrieval", "search", duration_ms)
+    logger.info("retrieval topic=%s k=%d duration_ms=%d", topic, k, duration_ms)
     return chunks

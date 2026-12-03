@@ -21,6 +21,7 @@ from faster_whisper import WhisperModel
 
 from backend.config import get_settings
 from backend.schemas import TranscriptionResult
+from backend.services import metrics
 
 logger = logging.getLogger("speech_to_text")
 
@@ -73,6 +74,7 @@ def transcribe(audio_bytes: bytes, model_size: str | None = None, context: str =
             raise SpeechToTextError("The recording could not be decoded.") from error
 
     processing_seconds = round(time.perf_counter() - started, 2)
+    metrics.record("speech_to_text", f"whisper_{model_size}", processing_seconds * 1000)
     logger.info(
         "stt_ok model=%s audio_s=%.1f processing_s=%.2f", model_size, info.duration, processing_seconds
     )

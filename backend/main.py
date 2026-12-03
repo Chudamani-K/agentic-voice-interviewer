@@ -9,14 +9,15 @@ startup and shared by all requests through app.state.
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from backend.api import interview_routes, report_routes, resume_routes
 from backend.config import get_settings
 from backend.database.connection import create_pool, create_schema, ensure_database_exists, set_pool
 from backend.graph.checkpointer import create_checkpointer
 from backend.graph.workflow import build_graph
-from backend.services import llm_service, speech_to_text
+from backend.services import llm_service, metrics, speech_to_text
 from backend.tools import knowledge_tools
 
 
@@ -48,6 +49,27 @@ app.include_router(report_routes.router)
 app.include_router(resume_routes.router)
 
 
+@app.exception_handler(Exception)
+def unexpected_error(request: Request, error: Exception) -> JSONResponse:
+    """Last-resort handler: log the error server-side, return a clean JSON message (no stack trace)."""
+    logging.getLogger("api").exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. Please try again."})
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def get_metrics() -> dict:
+    """Observability: LLM calls per agent/provider (latency, tokens, failures) and timings of graph
+    nodes, interview turns, retrieval, speech-to-text and text-to-speech since startup or reset."""
+    return {"llm": llm_service.usage_summary(), "timings": metrics.summary()}
+
+
+@app.post("/metrics/reset")
+def reset_metrics() -> dict:
+    llm_service.reset_usage()
+    metrics.reset()
+    return {"status": "reset"}

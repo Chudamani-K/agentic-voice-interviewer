@@ -1,6 +1,6 @@
 # AI Voice Interviewer: Architecture Proposal (for approval)
 
-Status: **architecture approved 2 December 2026 (see section 9). Phase 1 file plan (section 10) awaiting confirmation. No code written yet.**
+Status: **historical planning document** (approved 2 December 2026). The project is complete; see README.md and PROJECT_STATUS.md for what was built. Later changes: Docker was removed at the owner's request, and the UI was redesigned (one-screen light interview stage).
 
 This document follows the "Instructions for Starting" in the spec:
 

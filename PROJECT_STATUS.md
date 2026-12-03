@@ -13,7 +13,7 @@ Last updated: 2 December 2026
 | 6. Resume + topic modes | **Complete** (tested, see below) |
 | 7. Voice | **Complete** (tested, see below) |
 | 8. Avatar + UI | **Complete** (tested, see below) |
-| 9. Docker + final quality | Not started (Docker Desktop not installed yet) |
+| 9. Final quality (Docker removed at the owner's request) | **Complete** (see below) |
 
 Architecture and agreed decisions: [docs/ARCHITECTURE_PROPOSAL.md](docs/ARCHITECTURE_PROPOSAL.md).
 
@@ -527,6 +527,35 @@ pages use two cards (form + "what to expect"); History rows are cards with Conti
 pass; three colours are below 3:1 contrast, covered by legends and table views). The one-screen interview layout
 was re-measured at 1366×768 and 1920×1080 (no overflow, all controls visible). Tests: 138 passed.
 
-## Next
+---
 
-Phase 9 (Docker, integration tests, latency measurements, README, demo): list files and confirm before starting.
+## Phase 9: final quality (complete)
+
+**Docker was removed at the owner's request (3 Dec 2026).** No Dockerfile, docker-compose or .dockerignore; the
+README documents running locally (PostgreSQL on the machine, `uvicorn` for the API, `streamlit` for the UI).
+
+What was added:
+- **Observability:** `llm_service` records every attempt (agent, provider, outcome, duration, input/output tokens);
+  `services/metrics.py` records graph-node, turn, retrieval, Whisper and Edge TTS timings. `GET /metrics` returns
+  both, `POST /metrics/reset` clears them. No prompts, keys or personal data are recorded.
+- **Error handling:** a last-resort FastAPI handler returns a clean JSON 500 (details only in the server log), on top
+  of the existing 4xx handling, LLM-outage `needs_retry`, TTS → text fallback and transcription → typing fallback.
+- **Latency and tokens** measured on one real 15-minute interview (`python -m evaluation.evaluate_system latency`,
+  `evaluation/latency_results.md`): 10 answers (3 spoken), 24 LLM calls (all Gemini; one real 503 retried),
+  31,550 input / 4,746 output tokens; average turn 11.3 s typed / 11.8 s spoken; question generation 5.0 s,
+  evaluation 4.9 s, Whisper base 1.5 s, retrieval 48 ms, Edge TTS 6.3 s.
+- **Live integration test** (`tests/test_integration.py`): a complete interview through the real app with real
+  LLMs, RAG, Edge TTS and Whisper (one spoken answer), checking grounding, audio, transcription, evaluation ranges,
+  report, stored history and metrics. **Passed** (2 min 54 s).
+- **README** rewritten: overview, architecture/workflow/RAG/fallback/voice diagrams (Mermaid), the five agents,
+  memory design, setup, configuration, tests, local deployment, all measured results, limitations, and
+  "Design Decisions and Trade-offs".
+- **Demo script:** `docs/DEMO_SCRIPT.md` (two minutes: start, spoken question and answer, adaptive follow-up, report).
+
+Tests: **140 passed** (`pytest`) + **6 live tests** (`pytest -m live`: 3 providers, live fallback, TTS→STT, end-to-end).
+
+## Project complete
+
+All nine phases are done. Possible next steps (not started): a held-out evaluator dataset, repeated Groq/Cohere
+evaluator runs, generating question audio earlier to hide Edge TTS latency, and real-microphone testing on more
+browsers.

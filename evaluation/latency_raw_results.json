@@ -1,0 +1,188 @@
+{
+ "turns": 10,
+ "voice_turns": 3,
+ "status": "completed",
+ "wall_seconds": 203.3,
+ "question_audio_fetch_avg_ms": 6265,
+ "metrics": {
+  "llm": {
+   "total": {
+    "calls": 24,
+    "failed_attempts": 1,
+    "avg_ms": 4613,
+    "max_ms": 8320,
+    "input_tokens": 31550,
+    "output_tokens": 4746,
+    "calls_without_token_report": 0
+   },
+   "by_agent": {
+    "evaluator": {
+     "calls": 10,
+     "failed_attempts": 1,
+     "avg_ms": 4196,
+     "max_ms": 7701,
+     "input_tokens": 15199,
+     "output_tokens": 2640,
+     "calls_without_token_report": 0
+    },
+    "manager": {
+     "calls": 2,
+     "failed_attempts": 0,
+     "avg_ms": 7225,
+     "max_ms": 7364,
+     "input_tokens": 909,
+     "output_tokens": 113,
+     "calls_without_token_report": 0
+    },
+    "planner": {
+     "calls": 1,
+     "failed_attempts": 0,
+     "avg_ms": 1430,
+     "max_ms": 1430,
+     "input_tokens": 468,
+     "output_tokens": 221,
+     "calls_without_token_report": 0
+    },
+    "question_generator": {
+     "calls": 10,
+     "failed_attempts": 0,
+     "avg_ms": 4857,
+     "max_ms": 8320,
+     "input_tokens": 12728,
+     "output_tokens": 1458,
+     "calls_without_token_report": 0
+    },
+    "report": {
+     "calls": 1,
+     "failed_attempts": 0,
+     "avg_ms": 4300,
+     "max_ms": 4300,
+     "input_tokens": 2246,
+     "output_tokens": 314,
+     "calls_without_token_report": 0
+    }
+   },
+   "by_provider": {
+    "gemini": {
+     "calls": 24,
+     "failed_attempts": 1,
+     "avg_ms": 4613,
+     "max_ms": 8320,
+     "input_tokens": 31550,
+     "output_tokens": 4746,
+     "calls_without_token_report": 0
+    }
+   }
+  },
+  "timings": {
+   "node": {
+    "evaluator_node": {
+     "count": 10,
+     "avg_ms": 4863,
+     "p50_ms": 4908,
+     "p95_ms": 8424,
+     "max_ms": 8424
+    },
+    "load_candidate_history": {
+     "count": 1,
+     "avg_ms": 36,
+     "p50_ms": 36,
+     "p95_ms": 36,
+     "max_ms": 36
+    },
+    "manager_node": {
+     "count": 10,
+     "avg_ms": 1445,
+     "p50_ms": 0,
+     "p95_ms": 7366,
+     "max_ms": 7366
+    },
+    "planner_node": {
+     "count": 1,
+     "avg_ms": 1453,
+     "p50_ms": 1453,
+     "p95_ms": 1453,
+     "max_ms": 1453
+    },
+    "prepare_topic_context": {
+     "count": 1,
+     "avg_ms": 0,
+     "p50_ms": 0,
+     "p95_ms": 0,
+     "max_ms": 0
+    },
+    "present_question": {
+     "count": 10,
+     "avg_ms": 10,
+     "p50_ms": 12,
+     "p95_ms": 17,
+     "max_ms": 17
+    },
+    "question_node": {
+     "count": 10,
+     "avg_ms": 4952,
+     "p50_ms": 4867,
+     "p95_ms": 8386,
+     "max_ms": 8386
+    },
+    "report_node": {
+     "count": 1,
+     "avg_ms": 4310,
+     "p50_ms": 4310,
+     "p95_ms": 4310,
+     "max_ms": 4310
+    }
+   },
+   "retrieval": {
+    "search": {
+     "count": 10,
+     "avg_ms": 48,
+     "p50_ms": 40,
+     "p95_ms": 77,
+     "max_ms": 77
+    }
+   },
+   "speech_to_text": {
+    "whisper_base": {
+     "count": 3,
+     "avg_ms": 1473,
+     "p50_ms": 1470,
+     "p95_ms": 1630,
+     "max_ms": 1630
+    }
+   },
+   "text_to_speech": {
+    "edge_tts": {
+     "count": 10,
+     "avg_ms": 6265,
+     "p50_ms": 5994,
+     "p95_ms": 11262,
+     "max_ms": 11262
+    }
+   },
+   "turn": {
+    "answer_audio": {
+     "count": 3,
+     "avg_ms": 11829,
+     "p50_ms": 11160,
+     "p95_ms": 14848,
+     "max_ms": 14848
+    },
+    "answer_text": {
+     "count": 7,
+     "avg_ms": 11326,
+     "p50_ms": 11221,
+     "p95_ms": 18483,
+     "max_ms": 18483
+    },
+    "start_interview": {
+     "count": 1,
+     "avg_ms": 4013,
+     "p50_ms": 4013,
+     "p95_ms": 4013,
+     "max_ms": 4013
+    }
+   }
+  }
+ }
+}

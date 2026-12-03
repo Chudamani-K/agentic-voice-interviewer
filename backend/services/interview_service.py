@@ -19,7 +19,7 @@ from langgraph.types import Command
 from backend.config import get_settings
 from backend.database import repository
 from backend.schemas import InterviewStatusResponse, StartInterviewRequest, TranscriptionResult
-from backend.services import speech_to_text, text_to_speech
+from backend.services import metrics, speech_to_text, text_to_speech
 from backend.services.llm_service import AllProvidersFailedError
 from backend.tools import resume_tools
 
@@ -67,6 +67,7 @@ def start_interview(graph, request: StartInterviewRequest) -> InterviewStatusRes
     started = time.perf_counter()
     # Runs planner + first question, then stops at interrupt() in await_answer.
     error = _run_graph(graph, initial_state, thread_id)
+    metrics.record("turn", "start_interview", (time.perf_counter() - started) * 1000)
     logger.info("interview_started thread_id=%s duration_ms=%d", thread_id, (time.perf_counter() - started) * 1000)
     return _status_with_audio_prefetch(graph, thread_id, error)
 
@@ -113,6 +114,7 @@ def submit_answer(graph, thread_id: str, question_id: str, answer: str, input_ty
             Command(resume={"question_id": question_id, "answer": answer, "input_type": input_type}),
             thread_id,
         )
+        metrics.record("turn", f"answer_{input_type}", (time.perf_counter() - started) * 1000)
         logger.info("turn_completed thread_id=%s turn_latency_ms=%d", thread_id, (time.perf_counter() - started) * 1000)
     return _status_with_audio_prefetch(graph, thread_id, error)
 

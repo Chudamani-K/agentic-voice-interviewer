@@ -149,3 +149,14 @@ def test_corrected_transcript_can_be_submitted_as_audio_answer(client):
     assert response.status_code == 200
     state = client.app.state.graph.get_state({"configurable": {"thread_id": started["thread_id"]}}).values
     assert state["qa_history"][0]["input_type"] == "audio"
+
+
+def test_metrics_endpoint_reports_node_and_turn_timings(client):
+    client.post("/metrics/reset")
+    started = _start(client).json()
+    client.post(f"/interviews/{started['thread_id']}/answers/text",
+                json={"question_id": started["question"]["question_id"], "answer": ANSWER})
+    timings = client.get("/metrics").json()["timings"]
+    assert timings["turn"]["start_interview"]["count"] == 1
+    assert timings["turn"]["answer_text"]["count"] == 1
+    assert {"planner_node", "question_node", "evaluator_node", "manager_node"} <= set(timings["node"])

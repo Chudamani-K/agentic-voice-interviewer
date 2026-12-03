@@ -18,6 +18,7 @@ from langgraph.types import interrupt
 from backend.agents import evaluator_agent, manager_agent, planner_agent, question_agent, report_agent
 from backend.config import AVAILABLE_TOPICS, get_settings
 from backend.graph.state import InterviewState
+from backend.services import metrics
 from backend.tools import memory_tools, question_tools
 
 logger = logging.getLogger("graph")
@@ -29,7 +30,9 @@ def timed(node_function):
     def wrapper(state):
         started = time.perf_counter()
         result = node_function(state)
-        logger.info("node=%s duration_ms=%d", node_function.__name__, (time.perf_counter() - started) * 1000)
+        duration_ms = (time.perf_counter() - started) * 1000
+        metrics.record("node", node_function.__name__, duration_ms)
+        logger.info("node=%s duration_ms=%d", node_function.__name__, duration_ms)
         return result
 
     wrapper.__name__ = node_function.__name__

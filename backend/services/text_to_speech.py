@@ -12,6 +12,7 @@ import time
 import edge_tts
 
 from backend.config import get_settings
+from backend.services import metrics
 
 logger = logging.getLogger("text_to_speech")
 
@@ -43,5 +44,6 @@ def synthesize_speech(text: str, voice: str | None = None) -> bytes | None:
     if not audio:
         logger.warning("tts_failed voice=%s error=empty audio", voice)
         return None
+    metrics.record("text_to_speech", "edge_tts", (time.perf_counter() - started) * 1000)
     logger.info("tts_ok chars=%d bytes=%d duration_ms=%d", len(text), len(audio), (time.perf_counter() - started) * 1000)
     return audio
