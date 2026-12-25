@@ -15,7 +15,7 @@ Last updated: 2 December 2026
 | 8. Avatar + UI | **Complete** (tested, see below) |
 | 9. Final quality (Docker removed at the owner's request) | **Complete** (see below) |
 
-Architecture and agreed decisions: [docs/ARCHITECTURE_PROPOSAL.md](docs/ARCHITECTURE_PROPOSAL.md).
+Architecture and design decisions: see [README.md](README.md).
 
 ---
 

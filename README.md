@@ -14,12 +14,22 @@ retrieval hit rate, evaluator agreement and consistency, and real latency/token 
 
 ## Contents
 
-1. [Overview](#1-overview) · 2. [Architecture](#2-architecture) · 3. [The five agents](#3-the-five-agents) ·
-4. [LangGraph workflow](#4-langgraph-workflow) · 5. [RAG pipeline](#5-rag-pipeline) · 6. [Memory](#6-memory) ·
-7. [LLM fallback](#7-llm-providers-and-fallback) · 8. [Voice](#8-voice-architecture) · 9. [Setup](#9-setup) ·
-10. [Configuration](#10-environment-configuration) · 11. [Tests](#11-running-tests) · 12. [Deployment](#12-deployment) ·
-13. [Evaluation results](#13-evaluation-results) · 14. [Limitations](#14-limitations) ·
-15. [Design decisions and trade-offs](#15-design-decisions-and-trade-offs) · 16. [Demo](#16-demo) ·
+1. [Overview](#1-overview)
+2. [Architecture](#2-architecture)
+3. [The five agents](#3-the-five-agents)
+4. [LangGraph workflow](#4-langgraph-workflow)
+5. [RAG pipeline](#5-rag-pipeline)
+6. [Memory](#6-memory)
+7. [LLM providers and fallback](#7-llm-providers-and-fallback)
+8. [Voice architecture](#8-voice-architecture)
+9. [Setup](#9-setup)
+10. [Environment configuration](#10-environment-configuration)
+11. [Running tests](#11-running-tests)
+12. [Deployment](#12-deployment)
+13. [Evaluation results](#13-evaluation-results)
+14. [Limitations](#14-limitations)
+15. [Design decisions and trade-offs](#15-design-decisions-and-trade-offs)
+16. [Demo](#16-demo)
 17. [Project structure](#17-project-structure)
 
 ---
@@ -64,7 +74,7 @@ flowchart LR
     ROUTES --> SVC
     SVC --> STT
     SVC --> TTS
-    SVC -->|invoke / Command(resume)| AG
+    SVC -->|"invoke / Command(resume)"| AG
     AG --> LLM
     AG --> KB
     AG --> PG
@@ -102,7 +112,7 @@ flowchart TD
     P --> Q[Question Generator]
     Q --> PQ[present_question<br/>save question + embedding]
     PQ --> W["await_answer<br/>interrupt() ⏸"]
-    W -.->|API: transcribe audio,<br/>Command(resume=answer)| E[Evaluator]
+    W -.->|"API: transcribe audio,<br/>Command(resume=answer)"| E[Evaluator]
     E --> M[Manager]
     M -->|follow_up / next_question / next_topic| Q
     M -->|finish| R[Report]
@@ -140,7 +150,10 @@ flowchart LR
   A curated page list instead of crawling, one request per second, source URL kept on every chunk.
 - Chunks never cross a section; short sections merge into the next; each chunk starts with its heading path.
 - Each chunk is tagged with a catalogue concept; the catalogue also guides the Planner and concept choice.
-- Basic vector retrieval only: hybrid search and reranking were not needed by the evaluation (section 13).
+- Basic vector retrieval only. In the 20-query evaluation (section 13) the correct section was in the top 5 for 90% of
+  queries but ranked first for only 50%. Hybrid search and reranking were deliberately deferred on the basis of that
+  small evaluation; it does not show they are unnecessary, and ranking the correct section first is where they would be
+  expected to help.
 
 ## 6. Memory
 
@@ -301,8 +314,10 @@ Queries are interview-style questions written for this project, each with one ex
 | 2000 / 300 | 90% | 45% | 100% | 0.637 |
 
 The settings differ by about one query, so the choice is a sensible middle rather than a proven optimum. Reading the
-top result of every query: about 16/20 clearly relevant, 2 partly, 2 not. The right page was always in the top 5, so
-hybrid search and reranking were not added.
+top result of every query: about 16/20 clearly relevant, 2 partly, 2 not. The right page was always in the top 5, but
+the exact expected section ranked first for only 50% of the queries (90% within the top 5). Hybrid search and
+reranking were deliberately deferred on the basis of this small evaluation; the results do not show they are
+unnecessary.
 
 ### Answer Evaluator (20 hand-scored answers, `evaluation/evaluator_results.md`)
 
@@ -428,7 +443,7 @@ frontend/
   components/     avatar.py + interview_stage/ (HTML/CSS/JS) · interview_ui.py · theme.py
 evaluation/       datasets · evaluate_system.py · *_results.md
 tests/            140 unit/API/page tests + 6 live tests
-docs/             ARCHITECTURE_PROPOSAL.md · DEMO_SCRIPT.md · sample_resume.pdf
+docs/             DEMO_SCRIPT.md · sample_resume.pdf
 ```
 
 About 7,600 lines of Python (4,300 in the backend), plus the stage component's HTML/CSS/JS.
