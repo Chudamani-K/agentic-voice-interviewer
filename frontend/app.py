@@ -34,7 +34,7 @@ CARDS = [
     ("📈 History and progress",
      "See every past interview, your topic scores over time, the concepts to work on, and the full report for "
      "each interview.",
-     "Open history", "pages/3_Interview_History.py", "secondary"),
+     "Open history", "pages/3_Interview_History.py", "primary"),
 ]
 for column, (title, text, label, page, kind) in zip(st.columns(3, gap="medium"), CARDS):
     with column, st.container(border=True):

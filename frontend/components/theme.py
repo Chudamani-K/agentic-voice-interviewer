@@ -17,6 +17,12 @@ CSS = """<style>
   .card-title {font-size: 1.15rem; font-weight: 650; color: var(--ink); margin: 0 0 .3rem;}
   .card-text {color: var(--muted); line-height: 1.55; margin: 0 0 .9rem; min-height: 7.8em;}  /* equal card heights */
   .step-text .card-text {min-height: 0;}
+  /* home-page cards: equal height within a row, button pinned to the bottom (step cards are left alone) */
+  [data-testid="stColumn"] > [data-testid="stVerticalBlock"] >
+      [data-testid="stLayoutWrapper"]:has(.card-text):not(:has(.step-text)) {flex-grow: 1;}
+  [data-testid="stColumn"] > [data-testid="stVerticalBlock"] >
+      [data-testid="stLayoutWrapper"]:has(.card-text):not(:has(.step-text))
+      [data-testid="stElementContainer"]:has(> .stButton) {margin-top: auto;}
   .step-number {display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
                 background: #eef0ff; color: var(--accent); font-weight: 700; margin-bottom: .45rem;}
 
