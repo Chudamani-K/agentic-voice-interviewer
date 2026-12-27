@@ -1,6 +1,6 @@
 """System evaluation scripts.
 
-Retrieval evaluation (Phase 2):
+Retrieval evaluation:
     python -m evaluation.evaluate_system retrieval --configs 600:100 1200:200 2000:300
 
 For each chunk-size:overlap setting (one ChromaDB collection each, built with
@@ -19,7 +19,7 @@ it runs every query in retrieval_dataset.json and measures:
 Results are written to evaluation/retrieval_results.md, including the top result for
 every query so relevance can also be checked by reading it.
 
-Answer Evaluator evaluation (Phase 3):
+Answer Evaluator evaluation:
     python -m evaluation.evaluate_system evaluator --providers gemini:3 groq:1 cohere:1
 
 Runs the real Evaluator agent (real LLM, real documentation retrieval) on the 20
@@ -38,7 +38,7 @@ hand-scored answers in evaluator_dataset.json, `runs` times per provider, and me
 
 Results go to evaluation/evaluator_results.md.
 
-Latency and token usage (Phase 9), against a RUNNING backend with real providers:
+Latency and token usage, against a RUNNING backend with real providers:
     python -m evaluation.evaluate_system latency --backend http://localhost:8000
 
 Runs one complete 15-minute interview through the HTTP API (typed answers plus spoken

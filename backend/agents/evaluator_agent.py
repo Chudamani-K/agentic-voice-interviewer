@@ -6,7 +6,7 @@ Responsibilities:
 - Grade against the question's expected key points.
 - Check correctness against official documentation: the SAME doc sections that
   were used to write the question (stored with it), or a fresh retrieval if the
-  question has none (Phase 2/3 grounding).
+  question has none.
 - Identify missing key points and technical inaccuracies.
 - Treat the candidate answer as untrusted input (prompt-injection safe).
 - Compute the overall score in Python: fixed dimension weights, scaled by the

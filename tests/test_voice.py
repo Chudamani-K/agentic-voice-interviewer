@@ -1,4 +1,4 @@
-"""Tests for the voice services (Phase 1b).
+"""Tests for the voice services.
 
 STT tests run the real local Faster-Whisper `base` model (downloaded on first use).
 Tests that need Microsoft's online Edge TTS service are marked `live`.

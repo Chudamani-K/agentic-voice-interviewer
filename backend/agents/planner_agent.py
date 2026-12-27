@@ -11,11 +11,11 @@ Responsibilities:
 The split is deliberate: judging what matters is a reasoning task (LLM),
 dividing N questions fairly is arithmetic (Python, deterministic and testable).
 
-Since Phase 2 the planner sees the YAML concept catalogue for each topic.
-Since Phase 5 it uses the candidate's long-term memory: the LLM sees past scores
+The planner sees the YAML concept catalogue for each topic.
+It uses the candidate's long-term memory: the LLM sees past scores
 and weak concepts, and Python re-tests weak concepts first and raises the
 importance of topics scored below 5 last time.
-Since Phase 6 it plans resume-based interviews: job-required topics the resume barely
+It also plans resume-based interviews: job-required topics the resume barely
 shows ("gaps", found by resume_tools) always stay critical.
 """
 

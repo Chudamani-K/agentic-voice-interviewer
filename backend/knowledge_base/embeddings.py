@@ -1,7 +1,7 @@
 """Sentence-Transformers embeddings (local, CPU).
 
-One model instance is loaded once and shared: documentation retrieval now,
-semantic duplicate-question detection in Phase 5.
+One model instance is loaded once and shared by documentation retrieval and
+semantic duplicate-question detection.
 
 BAAI/bge-small-en-v1.5: 384-dimensional, small enough for CPU, strong on
 retrieval benchmarks. BGE models expect a short instruction in front of search

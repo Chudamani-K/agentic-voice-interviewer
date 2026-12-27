@@ -5,15 +5,15 @@ Responsibilities:
   current topic from the plan, then untested concepts from the YAML catalogue,
   or the gap found by the Manager for a follow-up.
 - Retrieve official documentation for that concept from ChromaDB (topic-filtered)
-  and use it to ground the question and its expected key points (Phase 2).
+  and use it to ground the question and its expected key points.
 - Generate the question at the difficulty chosen by the Manager.
 - Produce expected key points, which the Evaluator later grades against, and keep
   the documentation sources with the question.
 - Reject semantic duplicates of questions asked earlier in this interview or in the
   candidate's past interviews (embedding similarity): regenerate with an "avoid" note,
-  then switch to a different concept (Phase 5).
+  then switch to a different concept.
 - Resume mode: every other main question of a topic asks how the candidate applied the
-  concept in one of their own projects (Phase 6).
+  concept in one of their own projects.
 """
 
 import logging

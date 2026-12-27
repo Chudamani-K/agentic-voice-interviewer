@@ -12,7 +12,7 @@ class InterviewState(TypedDict, total=False):
     # --- set when the interview starts ---
     thread_id: str
     candidate_id: str
-    mode: str  # "topic" (Phase 1) or "resume" (Phase 6)
+    mode: str  # "topic" or "resume"
     selected_topics: list[str]
     start_difficulty: str
     duration_minutes: int

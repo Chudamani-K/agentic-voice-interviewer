@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # Technical domains supported initially (spec section 4).
-# Adding a domain later means adding it here and to the knowledge base (Phase 2).
+# Adding a domain later means adding it here and to the knowledge base.
 AVAILABLE_TOPICS = [
     "Python",
     "Machine Learning",
@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     llm_max_retries_per_provider: int = 1
     llm_retry_backoff_seconds: float = 2
 
-    # PostgreSQL (checkpointer now, long-term memory from Phase 5)
+    # PostgreSQL (graph checkpointer and long-term memory)
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_user: str = "postgres"
@@ -67,7 +67,7 @@ class Settings(BaseSettings):
 
     # Semantic duplicate-question detection (cosine similarity of bge-small embeddings).
     # Calibrated on sample pairs: paraphrases 0.94-0.95, related questions on different
-    # sub-concepts 0.69-0.90 (see README, section 6).
+    # sub-concepts 0.69-0.90.
     duplicate_threshold: float = 0.93  # always a duplicate at or above this
     same_concept_duplicate_threshold: float = 0.90  # duplicate if it also tests the same concept
 

@@ -1,4 +1,4 @@
-# Phase 1 dependencies (tested with Python 3.12 on Windows 11).
+# Tested with Python 3.12 on Windows 11.
 # PyTorch is pulled in by sentence-transformers; for the smaller CPU-only build install with
 #   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
@@ -26,14 +26,14 @@ python-multipart==0.0.34
 streamlit==1.68.0
 requests==2.34.2
 
-# RAG knowledge base (Phase 2)
+# RAG knowledge base
 chromadb==1.5.9
 sentence-transformers==6.3.0
 beautifulsoup4==4.15.0
 pyyaml==6.0.4
 pypdf==7.2.0
 
-# Voice (Phase 1b)
+# Voice
 faster-whisper==1.2.1
 # av 19 removed an argument faster-whisper 1.2.1 uses (metadata_errors); 18.1.1 works.
 av==18.1.1
