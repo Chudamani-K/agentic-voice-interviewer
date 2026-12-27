@@ -211,7 +211,7 @@ def _show_progress(interview: dict):
 
 
 # Topic chart colours: one fixed colour per topic (colour follows the topic, never its rank).
-# Checked with the dataviz palette validator on the white chart surface: separation checks pass;
+# Colours checked for separation on the white chart surface: the checks pass;
 # three colours are below 3:1 contrast, so every chart also has a legend and a table view.
 TOPIC_COLORS = {
     "Python": "#2a78d6",

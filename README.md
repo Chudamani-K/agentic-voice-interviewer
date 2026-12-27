@@ -106,12 +106,11 @@ copy .env.example .env     # then fill in POSTGRES_PASSWORD and the three API ke
 .\.venv\Scripts\python.exe -m backend.knowledge_base.ingestion all     # download the docs and build the index
 # Terminal 1: backend (creates the database and tables on first start)
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
-# Terminal 2: frontend (the backend keeps running, so the frontend must run in a second terminal)
+# Terminal 2: frontend
 .\.venv\Scripts\python.exe -m streamlit run frontend/app.py
 ```
 
-The backend and the frontend run at the same time, so **start the frontend in a second terminal**. Then open
-http://localhost:8501. `docs/sample_resume.pdf` is a fictional resume for trying resume mode. All settings are in
+Open http://localhost:8501. `docs/sample_resume.pdf` is a fictional resume for trying resume mode. All settings are in
 `.env`; `.env.example` lists them (provider order, models, API keys, database, chunk size, Whisper model, TTS voice,
 `BACKEND_URL`). A provider without a key is skipped.
 

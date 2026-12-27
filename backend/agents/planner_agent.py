@@ -32,7 +32,7 @@ from backend.services import llm_service
 from backend.tools import knowledge_tools
 
 # Main questions (follow-ups not included) per interview length.
-# Spec targets: 15 min -> 6-8 questions, 30 min -> 10-15 questions.
+# Targets: 15 min -> 6-8 questions, 30 min -> 10-15 questions.
 QUESTION_BUDGET = {15: 7, 30: 12}
 
 # How much interview attention each importance level gets, relative to "low".

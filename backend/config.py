@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# Technical domains supported initially (spec section 4).
+# Technical domains supported initially.
 # Adding a domain later means adding it here and to the knowledge base.
 AVAILABLE_TOPICS = [
     "Python",
