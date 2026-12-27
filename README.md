@@ -8,6 +8,8 @@ Built with LangGraph, FastAPI, Streamlit, ChromaDB, PostgreSQL, Faster-Whisper a
 Cohere as LLM providers. Retrieval, answer scoring and latency were measured on small tests written for this project
 (section 6).
 
+![AI Voice Interviewer home screen](docs/screenshots/home.png)
+
 ## Contents
 
 1. [What it does](#1-what-it-does)
