@@ -67,7 +67,7 @@ class Settings(BaseSettings):
 
     # Semantic duplicate-question detection (cosine similarity of bge-small embeddings).
     # Calibrated on sample pairs: paraphrases 0.94-0.95, related questions on different
-    # sub-concepts 0.69-0.90 (see PROJECT_STATUS.md, Phase 5).
+    # sub-concepts 0.69-0.90 (see README, section 6).
     duplicate_threshold: float = 0.93  # always a duplicate at or above this
     same_concept_duplicate_threshold: float = 0.90  # duplicate if it also tests the same concept
 

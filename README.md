@@ -293,9 +293,8 @@ Evaluation scripts: `python -m evaluation.evaluate_system retrieval | evaluator 
 
 ## 12. Deployment
 
-The project runs locally (section 9): PostgreSQL on the machine, the API with uvicorn and the UI with Streamlit.
-Containerisation (Docker) was in the original plan but was **removed at the owner's request**; nothing in the code
-depends on it. For another machine, repeat section 9 and point `BACKEND_URL` / `POSTGRES_*` at the right hosts.
+The project runs locally using PostgreSQL, FastAPI and Streamlit. Docker is not currently supported.
+For another machine, repeat section 9 and point `BACKEND_URL` / `POSTGRES_*` at the right hosts.
 Faster-Whisper and the embedding model need about 2 GB of RAM for the API process.
 
 ## 13. Evaluation results
