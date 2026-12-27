@@ -126,17 +126,18 @@ Open http://localhost:8501. `docs/sample_resume.pdf` is a fictional resume for t
 
 Run on the author's laptop (CPU only) in December 2026. Full tables are in `evaluation/*_results.md`.
 
-**Retrieval: 20 queries**, each with one expected documentation page and section, written for this project.
+**Retrieval: 50 queries**, each with one expected documentation page and section, written for this project.
 
 | Chunk size / overlap | Section in top 5 | Section first | Page in top 5 | MRR@5 |
 |---|---|---|---|---|
-| 600 / 100 | 85% | 50% | 100% | 0.646 |
-| **1200 / 200 (used)** | **90%** | 50% | 100% | 0.664 |
-| 2000 / 300 | 90% | 45% | 100% | 0.637 |
+| 600 / 100 | 66% | 42% | 98% | 0.510 |
+| **1200 / 200 (used)** | **76%** | 44% | 98% | 0.559 |
+| 2000 / 300 | 82% | 36% | 98% | 0.529 |
 
-The settings differ by about one query, so 1200 / 200 is a reasonable middle, not a proven optimum. Hybrid search and
-reranking were deliberately deferred on this small evaluation. It does not show they are unnecessary; ranking the
-right section first is where they would be expected to help.
+The settings differ by up to eight queries in the top 5: 2000 / 300 finds the section most often, while 1200 / 200
+ranks it first most often, so 1200 / 200 is a reasonable middle, not a proven optimum. Hybrid search and reranking were
+deliberately deferred on this small evaluation. It does not show they are unnecessary; ranking the right section first
+is where they would be expected to help.
 
 **Answer evaluator: 20 hand-scored answers** (5 questions, 4 answers each, including incomplete, off-topic, noisy and
 prompt-injection answers). Reference score ranges were written before the evaluator was run.
@@ -160,9 +161,10 @@ machine, so treat the numbers as indicative.
 
 ## 7. Limitations
 
-- The test sets are small and written by the author (20 retrieval queries, 20 evaluator answers), so scores show
-  agreement with the author's own rubric, not objective correctness. Groq and Cohere were run once each.
-- The right section is the first retrieval result for only half of the queries; there is no reranking or hybrid search.
+- The test sets are small and built for this project (50 retrieval queries, 20 evaluator answers), so scores show
+  agreement with this project's own labels and rubric, not objective correctness. Groq and Cohere were run once each.
+- The right section is the first retrieval result for fewer than half of the queries (44% with the setting in use);
+  there is no reranking or hybrid search.
 - The microphone was not fully tested with a real device on the integrated interview pages; there it was tested only
   in an automated browser with a simulated microphone stream. Typed answers always work as a fallback.
 - Latency comes from one interview on one laptop; a turn takes about 11 s because 2 to 3 LLM calls run in sequence.
