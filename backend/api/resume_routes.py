@@ -12,7 +12,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from backend.database import repository
 from backend.schemas import ResumeUploadResponse
 from backend.services.llm_service import AllProvidersFailedError
-from backend.services.resume_parser import ResumeParsingError
+from backend.services.resume_parser import MAX_FILE_BYTES, ResumeParsingError
 from backend.tools import resume_tools
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
@@ -27,7 +27,7 @@ def upload_resume(
     job_description: str = Form(""),
 ) -> ResumeUploadResponse:
     try:
-        text = resume_tools.extract_resume_text(file.file.read())
+        text = resume_tools.extract_resume_text(file.file.read(MAX_FILE_BYTES + 1))
     except ResumeParsingError as error:
         raise HTTPException(400, str(error)) from error
 

@@ -14,6 +14,7 @@ The report is then saved to PostgreSQL by the graph node.
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from backend.agents.evaluator_agent import sanitize_answer
 from backend.prompts.report_prompts import REPORT_SYSTEM_PROMPT, REPORT_USER_PROMPT
 from backend.schemas import InterviewReport, ReportNarrative
 from backend.services import llm_service
@@ -89,7 +90,7 @@ def _format_record(qa_history: list[dict]) -> str:
         kind = "follow-up" if question["is_follow_up"] else "question"
         lines.append(
             f"{number}. [{question['topic']} / {question['concept']} / {kind}] {question['text']}\n"
-            f"   Answer (untrusted text): {record['answer'][:MAX_ANSWER_CHARS_IN_PROMPT]}\n"
+            f"   Answer (untrusted text): {sanitize_answer(record['answer'])[:MAX_ANSWER_CHARS_IN_PROMPT]}\n"
             f"   Score: {evaluation['overall_score']}/10. Evaluator feedback: {evaluation['feedback']}"
         )
     return "\n".join(lines)

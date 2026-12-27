@@ -5,7 +5,7 @@ always produce the same scores.
 """
 
 # The evaluation rubric: what each dimension measures and anchored score bands.
-# Single source of truth for the evaluator prompt, tests and README.
+# Single source of truth for the evaluator prompt and tests.
 RUBRIC = {
     "correctness": {
         "measures": "Are the technical statements true?",

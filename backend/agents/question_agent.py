@@ -21,6 +21,7 @@ import uuid
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from backend.agents.evaluator_agent import sanitize_answer
 from backend.prompts.question_prompts import (
     FOLLOW_UP_QUESTION_PROMPT,
     MAIN_QUESTION_PROMPT,
@@ -120,7 +121,7 @@ def _build_prompt(state: dict, topic: dict, concept: str | None, is_follow_up: b
         return FOLLOW_UP_QUESTION_PROMPT.format(
             topic=topic["name"],
             previous_question=last["question"]["text"],
-            previous_answer=last["answer"],
+            previous_answer=sanitize_answer(last["answer"]),
             missing_points="; ".join(last["evaluation"]["missing_concepts"]) or "none listed",
             focus_concept=concept,
             difficulty=state["current_difficulty"],

@@ -1,8 +1,8 @@
 """Semantic search over the documentation in ChromaDB.
 
 Basic vector retrieval with an optional topic filter. Hybrid search and
-reranking are NOT added: the retrieval evaluation did not show a need for them
-(see evaluation results).
+reranking were deferred, not demonstrated to be unnecessary (see the retrieval
+evaluation results).
 """
 
 import logging

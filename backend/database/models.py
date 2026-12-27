@@ -1,6 +1,6 @@
 """Long-term memory tables (PostgreSQL).
 
-Plain SQL instead of an ORM: five small tables, and the queries in repository.py
+Plain SQL instead of an ORM: six small tables, and the queries in repository.py
 are easier to read and explain than ORM mappings.
 
 Responsibilities (kept separate on purpose):

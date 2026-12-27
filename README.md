@@ -73,9 +73,9 @@ The frontend only talks HTTP to the API. The graph does the interview reasoning 
   is computed in Python and scaled by the share of key points covered. Answers are treated as untrusted input.
 - **Hybrid manager:** rules handle most cases; the LLM handles only ambiguous ones, picks only from actions the rules
   allow, and is capped at 4 calls per interview.
-- **Long-term memory:** six plain-SQL tables (interviews, questions, evaluations, scores, reports, resume profiles).
-  A new question is rejected as a duplicate of an earlier one at embedding similarity of 0.93 or more, or 0.90 or
-  more when it tests the same concept.
+- **Long-term memory:** six plain-SQL tables: `candidates`, `interviews`, `questions`, `evaluations`, `resumes` and
+  `topic_scores`. The report is a column in `interviews`, not a separate table. A new question is rejected as a
+  duplicate of an earlier one at embedding similarity of 0.93 or more, or 0.90 or more when it tests the same concept.
 - **LLM fallback:** Gemini, then Groq, then Cohere; rate limits and timeouts get one retry first. `GET /metrics`
   reports provider, outcome, duration and tokens per call.
 - **Voice:** Faster-Whisper (`base`, int8, local CPU) transcribes, and you can edit the transcript before submitting.
@@ -168,3 +168,4 @@ machine, so treat the numbers as indicative.
 - Only five topics have documentation behind them. Other resume technologies are listed but not examined, and topic
   mapping uses a keyword list. Duplicate detection catches close paraphrases but not loose rewordings.
 - Free-tier limits apply to every provider; once a quota runs out, a fallback provider may score differently.
+- The API has no authentication and is intended for local use only.
