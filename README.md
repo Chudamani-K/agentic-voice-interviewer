@@ -165,8 +165,7 @@ machine, so treat the numbers as indicative.
   agreement with this project's own labels and rubric, not objective correctness. Groq and Cohere were run once each.
 - The right section is the first retrieval result for fewer than half of the queries (44% with the setting in use);
   there is no reranking or hybrid search.
-- The microphone was not fully tested with a real device on the integrated interview pages; there it was tested only
-  in an automated browser with a simulated microphone stream. Typed answers always work as a fallback.
+- Voice input was tested with a real microphone on one laptop. Typed answers work as a fallback.
 - Latency comes from one interview on one laptop; a turn takes about 11 s because 2 to 3 LLM calls run in sequence.
 - Whisper `base` can mishear technical terms, so the transcript is editable. Edge TTS is an unofficial online service.
 - Only five topics have documentation behind them. Other resume technologies are listed but not examined, and topic
